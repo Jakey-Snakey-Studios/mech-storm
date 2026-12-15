@@ -20,6 +20,36 @@ try {
   await page.waitForFunction(() => window.MS && MS.G.state !== 'load', null, { timeout: 40000 });
   await page.screenshot({ path: out + '/0-title.jpg', quality: 80 });
   if (scen === 'title') throw 0;
+  if (scen === 'flow') {
+    await page.evaluate(() => { MS.start(); MS.P.god = true });
+    const t0 = Date.now(); let contact = null;
+    for (let i = 0; i < 40 && contact === null; i++) { await page.waitForTimeout(500); if (await page.evaluate(() => MS.U.list.some(e => e.alive && Math.hypot(e.x - MS.P.x, e.z - MS.P.z) < 60))) contact = (Date.now() - t0) / 1000 }
+    console.log('first contact after', contact, 's (includes the 2.5 s deploy countdown)');
+    // overheat: hold the lasers
+    await page.evaluate(() => { window.__drive = { mx: 0, mz: 0, ax: 0, az: -1, firing: true, assist: true } });
+    await page.waitForTimeout(3500); console.log('after 3.5 s of lasers', JSON.stringify(await page.evaluate(() => ({ heat: +MS.P.heat.toFixed(2), over: MS.P.over, shutT: +MS.P.shutT.toFixed(1) }))));
+    await page.screenshot({ path: out + '/f-overheat.jpg', quality: 80 });
+    await page.evaluate(() => { window.__drive = { mx: 0, mz: 0, ax: 0, az: 0, firing: false, assist: false } });
+    await page.waitForTimeout(3500); console.log('3.5 s later', JSON.stringify(await page.evaluate(() => ({ heat: +MS.P.heat.toFixed(2), over: MS.P.over }))));
+    // clear the wave and take an upgrade
+    await page.evaluate(() => { MS.G.queue.length = 0; MS.kill() });
+    await page.waitForTimeout(4200); await page.screenshot({ path: out + '/f-upgrade.jpg', quality: 80 });
+    const before = await page.evaluate(() => ({ max: MS.P.max, msl: MS.P.extraMsl, cool: MS.P.cool, act: MS.P.act }));
+    await page.click('#upg .uc[data-i="1"]'); await page.waitForTimeout(300);
+    console.log('upgrade', JSON.stringify(before), '->', JSON.stringify(await page.evaluate(() => ({ max: MS.P.max, msl: MS.P.extraMsl, cool: MS.P.cool, act: MS.P.act, open: document.getElementById('upg').classList.contains('on') }))));
+    console.log('errors', errs.length ? errs.slice(0, 5).join(' | ') : 'none'); throw 0 }
+  if (scen === 'walk') {
+    await page.evaluate(() => { MS.start(); MS.P.god = true; MS.G.queue = []; MS.G.breakT = 999 });
+    await page.waitForTimeout(1500);
+    // drive: walk north 2.5 s, turn east while aiming north-west, then stop and twist
+    const plan = [[0, -1, -0.7, -0.7, 50], [1, 0, -0.7, -0.7, 40], [0, 0, 1, 0.2, 30], [-1, 1, 0, -1, 40]];
+    let f = 0;
+    for (const [mx, mz, ax, az, n] of plan) for (let i = 0; i < n; i++) {
+      await page.evaluate(([mx, mz, ax, az]) => { window.__drive = { mx, mz, ax, az, firing: false, assist: false } }, [mx, mz, ax, az]);
+      await page.waitForTimeout(66); if (i % 2 === 0) await page.screenshot({ path: `${out}/w${String(f++).padStart(3, '0')}.jpg`, quality: 70 });
+    }
+    console.log(JSON.stringify(await page.evaluate(() => ({ x: MS.P.x | 0, z: MS.P.z | 0, yaw: +MS.P.yaw.toFixed(2), aim: +MS.P.aim.toFixed(2), spd: +MS.P.spd.toFixed(1), fps: Math.round(MS.STATS.fps) }))));
+    console.log('errors', errs.length ? errs.slice(0, 5).join(' | ') : 'none'); throw 0 }
   if (scen === 'fix') {
     await page.evaluate(() => { MS.start(); MS.P.god = true });
     for (let i = 0; i < 10; i++) { await page.waitForTimeout(2500);

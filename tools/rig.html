@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>rig</title>
+<script type="importmap">{"imports":{"three":"../lib/three.module.min.js","three/addons/":"../lib/jsm/"}}</script>
+<style>body{margin:0;background:#333}canvas{display:block}</style></head><body>
+<script type="module">
+// Side and 3/4 views of the STORM-7 walk, stepped at a fixed 60 Hz so screenshots are repeatable.
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildRig, stepWalker } from '../src/walker.js';
+const Q = new URLSearchParams(location.search), SPD = +(Q.get('spd') || 12), TW = +(Q.get('tw') || 0);
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(900, 420); document.body.append(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color(0x56616e); S.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(5, 9, 4); S.add(dl);
+const grid = new THREE.GridHelper(400, 80, 0x222222, 0x444444); S.add(grid);
+const g = await new GLTFLoader().loadAsync('../assets/m/storm7.glb');
+const W = buildRig(g.scene); const wrap = new THREE.Group(), inner = new THREE.Group(); inner.add(W.rig); wrap.add(inner);
+W.rig.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(W.rig), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+const s = 13 / sz.y; W.rig.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); inner.scale.setScalar(s); S.add(wrap);
+const cams = [new THREE.PerspectiveCamera(30, 450 / 420, 1, 500), new THREE.PerspectiveCamera(30, 450 / 420, 1, 500)];
+let z = 0, spd = 0; window.frame = 0; window.steps = [];
+window.tick = n => { for (let i = 0; i < n; i++) { const dt = 1 / 60, prev = spd; spd += Math.max(-9 * dt, Math.min(9 * dt, SPD - spd)); z += spd * (0.8 + 0.4 * (W.pulse || 0)) * dt;
+  wrap.position.set(0, 0, z); wrap.updateMatrixWorld(true);
+  stepWalker(W, dt, { speed: spd, scale: s, stepLen: 5.6, airborne: false, accel: (spd - prev) / dt, onStep: (sd, x, zz) => window.steps.push([sd, +zz.toFixed(1), window.frame]) }, TW); window.frame++ }
+  cams[0].position.set(32, 7, z); cams[0].lookAt(0, 6, z); cams[1].position.set(22, 16, z + 26); cams[1].lookAt(0, 5, z);
+  R.setScissorTest(true); for (let i = 0; i < 2; i++) { R.setViewport(i * 450, 0, 450, 420); R.setScissor(i * 450, 0, 450, 420); R.render(S, cams[i]) } };
+window.tick(1); window.ready = true;
+window.dbg = () => { const o = {}; const v = new THREE.Vector3(); W.rig.traverse(n => { if (n.isMesh) { n.getWorldPosition(v); o[n.name] = v.toArray().map(a => +a.toFixed(2)) } });
+  o.targetL = W.legs.L.target.toArray().map(a => +a.toFixed(3)); o.hipL = W.legs.L.hipH.toArray().map(a => +a.toFixed(3)); o.l = [W.legs.L.l1, W.legs.L.l2].map(a => +a.toFixed(3)); o.r1 = W.legs.L.r1.toArray().map(a=>+a.toFixed(2)); o.wrapZ = +wrap.position.z.toFixed(1); o.plantL = W.legs.L.plant.toArray().map(a=>+a.toFixed(1)); return o };
+</script></body></html>

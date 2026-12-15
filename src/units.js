@@ -5,6 +5,7 @@ import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { FX, beam, beamHit, muzzle, tracer, trail, explosion, sparks, dust, ring, flash } from './fx.js';
 import { rayCity, inBuilding, pushOut, hurtBuilding, splashCity, nearestBuilding, edgeDist, wardOf, WARDS, B } from './city.js';
 import { snd } from './audio.js';
+import { buildRig, stepWalker, kickTorso, resetWalker } from './walker.js';
 
 const MOD = {};
 const KIND = {
@@ -21,7 +22,7 @@ export const U = { list: [], shots: [], missiles: [], strikes: [], kills: 0, sco
 const WRECK = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1 });
 
 export async function loadUnits() {
-  const names = ['george', 'leela', 'mike', 'tank-light', 'tank-heavy', 'gunship', 'dropship', 'ngen', 'boss'];
+  const names = ['storm7', 'leela', 'mike', 'tank-light', 'tank-heavy', 'gunship', 'dropship', 'ngen', 'boss'];
   await Promise.all(names.map(n => load('assets/m/' + n + '.glb').then(g => { MOD[n] = g; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } }) })));
 }
 function makeModel(f, o) {
@@ -45,14 +46,16 @@ function twist(bone, a) { if (!bone) return; bone.parent.getWorldQuaternion(_pq)
 // ================= the player =================
 export const P = { x: 0, z: 0, vx: 0, vz: 0, yaw: Math.PI, aim: Math.PI, hp: 1400, max: 1400, r: 4.2, alive: true,
   firing: false, aimX: 0, aimZ: -20, lock: null, laserT: 0, arm: 0, heat: 0, over: false,
-  mslCd: 0, mslMax: 6.5, strCd: 0, strMax: 20, jmpCd: 0, jmpMax: 5.5, jump: null, hurtT: 0, stepT: 0, god: false };
+  mslCd: 0, mslMax: 6.5, strCd: 0, strMax: 20, jmpCd: 0, jmpMax: 5.5, jump: null, hurtT: 0, stepT: 0, god: false,
+  shutT: 0, cool: 1, act: 1, extraMsl: 0, lzr: 1 };
+export const BASE = { max: 1400, jmpMax: 5.5 };
 export function spawnPlayer() {
-  P.m = makeModel('george', { h: 13 }); P.g = P.m.g;
-  play(P, 'Idle');
+  P.W = buildRig(MOD.storm7.scene); P.g = fit(P.W.rig, { h: 13 }); S.add(P.g); P.m = { g: P.g, mixer: null, acts: {}, cur: null };
+  P.W.scale = P.g.children[0].scale.x; P.spd = 0; P.deadT = 0;
 }
 export function resetPlayer() {
-  Object.assign(P, { x: 0, z: 18, vx: 0, vz: 0, yaw: Math.PI, aim: Math.PI, hp: P.max, alive: true, mslCd: 0, strCd: 0, jmpCd: 0, jump: null, heat: 0, over: false, lock: null });
-  P.g.visible = true; P.g.position.set(0, 0.35, 18); P.m.cur = null; for (const a of Object.values(P.m.acts)) a.stop(); play(P, 'Idle');
+  Object.assign(P, { max: BASE.max, jmpMax: BASE.jmpMax, cool: 1, act: 1, extraMsl: 0, lzr: 1, shutT: 0 }); Object.assign(P, { x: 0, z: 18, vx: 0, vz: 0, yaw: Math.PI, aim: Math.PI, hp: P.max, alive: true, mslCd: 0, strCd: 0, jmpCd: 0, jump: null, heat: 0, over: false, lock: null });
+  P.g.visible = true; P.g.position.set(0, 0, 18); P.g.rotation.y = P.yaw; P.spd = 0; P.deadT = 0; resetWalker(P.W); P.W.hips.position.copy(P.W.hip0); P.W.torso.rotation.set(0, 0, 0);
 }
 const LASER_RANGE = 72;
 // weapon mount points in world space: arms (lasers), shoulders (missile pods)
@@ -64,51 +67,64 @@ export function aimAssist(x, z, dirX, dirZ, cone, range) {
     const a = Math.acos(clamp((dx * dirX + dz * dirZ) / d, -1, 1)); if (a > cone) continue; const s = a * 40 + d * 0.25; if (s < bs) { bs = s; best = e } }
   return best;
 }
+// legs are a tank chassis (turn slowly, walk only the way they face, throttle up and coast down);
+// the torso is a turret on the pelvis that twists toward the aim within its arc and drags the legs past it
+const MAXF = 10.5, MAXB = 5.5, LEG_TURN = TOUCH ? 1.75 : 1.5, TWIST = 2.6, ARC = 1.92;
+function footfall(side, x, z) {
+  if (!P.alive) return; snd('steps', { vol: 0.42, x, z, gap: 0.15, off: rnd(0, 6), dur: 0.5, det: 0.08, rate: 0.85 }); shake(0.07); dust(x, z, 0.7);
+  if (Math.abs(P.spd) > 7) snd('hitstone', { vol: 0.12, x, z, gap: 0.2 });
+  for (const e of U.list) if (e.alive && !e.fly && !e.k.big && Math.hypot(e.x - x, e.z - z) < e.r + 2.2) damage(e, 400, e.x, 1, e.z, true); // stomp
+}
 export function stepPlayer(dt, inp) {
   P.lift = 0;
-  if (!P.alive) { if (P.m.mixer) P.m.mixer.update(dt); return }
-  // ---- move ----
-  const sp = 13;
-  let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
+  if (!P.alive) { P.deadT += dt; const W = P.W; W.hips.position.y = W.hip0.y - Math.min(0.22, P.deadT * 0.18); W.torso.rotation.x = Math.min(0.55, P.deadT * 0.5); W.hips.rotation.z = Math.min(0.2, P.deadT * 0.15); return }
+  // ---- legs ----
+  let mx = inp.mx, mz = inp.mz; const ml = Math.min(1, Math.hypot(mx, mz)); let thr = 0, prev = P.spd;
   if (P.jump) { const j = P.jump; j.t += dt / j.d; const k = Math.min(1, j.t);
     P.x = lerp(j.x0, j.x1, k); P.z = lerp(j.z0, j.z1, k); P.lift = Math.sin(k * Math.PI) * 13;
-    // jets: flame and smoke under the feet
     for (const s of [-1, 1]) { const [fx, fy, fz] = mount(s, 1.2, -0.6, 1.4, P.yaw); FX.fire.add({ x: fx, y: fy, z: fz, vx: rnd(-1, 1), vy: -14, vz: rnd(-1, 1), life: 0.25, s0: 1.6, s1: 0.6, c: [1, 0.7, 0.4], a0: 1, a1: 0 }); if (Math.random() < 0.4) trail(fx, fy - 1, fz, 1.2) }
     if (k >= 1) land(); }
-  else { const ax = mx * sp, az = mz * sp, k = 1 - Math.exp(-dt * 6); P.vx += (ax - P.vx) * k; P.vz += (az - P.vz) * k; P.x += P.vx * dt; P.z += P.vz * dt; pushOut(P, P.r) }
-  const spd = Math.hypot(P.vx, P.vz);
-  // ---- aim ----
+  else {
+    if (ml > 0.2 && !P.over) { const want = Math.atan2(mx, mz); let d = angDiff(P.yaw, want); const back = Math.abs(d) > 2.05 && P.spd < 2;
+      if (back) d = angDiff(P.yaw, want + Math.PI);
+      P.yaw += clamp(d, -LEG_TURN * P.act * dt, LEG_TURN * P.act * dt);
+      const al = Math.max(0, Math.cos(d)); thr = (back ? -MAXB : MAXF) * ml * al * al }
+    P.spd += clamp(thr - P.spd, -dt * (thr === 0 ? 11 : 9), dt * 9);
+    const pulse = Math.abs(P.spd) > 1 ? 0.8 + 0.4 * (P.W.pulse || 0) : 1, v = P.spd * pulse;
+    const x0 = P.x, z0 = P.z; P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.x += P.vx * dt; P.z += P.vz * dt; pushOut(P, P.r);
+    const moved = Math.hypot(P.x - x0, P.z - z0); if (Math.abs(v) * dt > 0.05 && moved < Math.abs(v) * dt * 0.4) P.spd *= 0.6; // blocked: stall
+  }
+  const spd = Math.abs(P.spd);
+  // ---- torso ----
   let dirX = inp.ax, dirZ = inp.az; const al = Math.hypot(dirX, dirZ);
-  if (al > 0.1) { dirX /= al; dirZ /= al } else if (spd > 1) { dirX = P.vx / spd; dirZ = P.vz / spd } else { dirX = Math.sin(P.aim); dirZ = Math.cos(P.aim) }
+  if (al > 0.1) { dirX /= al; dirZ /= al } else { dirX = Math.sin(P.aim); dirZ = Math.cos(P.aim) }
   const lock = (inp.firing || inp.assist) ? aimAssist(P.x, P.z, dirX, dirZ, TOUCH ? 0.42 : 0.2, LASER_RANGE + 5) : null; P.lock = lock;
   if (lock && TOUCH) { const dx = lock.x - P.x, dz = lock.z - P.z, d = Math.hypot(dx, dz); dirX = dx / d; dirZ = dz / d }
-  // the whole mech turns as one piece (torso locked to the legs): it faces the aim while you aim or fire,
-  // otherwise the way it walks, at a heavy capped turn rate so it never whips around
-  const aiming = al > 0.1 || inp.firing || !!lock;
-  const want = aiming ? Math.atan2(dirX, dirZ) : spd > 2 ? Math.atan2(P.vx, P.vz) : P.yaw;
-  const dA = angDiff(P.yaw, want), maxTurn = (TOUCH ? 3.2 : 3.8) * dt;
-  P.yaw += clamp(dA * (1 - Math.exp(-dt * 10)), -maxTurn, maxTurn); P.aim = P.yaw;
-  P.g.position.set(P.x, 0.35 + P.lift, P.z); P.g.rotation.y = P.yaw;
-  const back = spd > 1.2 && (P.vx * Math.sin(P.yaw) + P.vz * Math.cos(P.yaw)) / spd < -0.3;
-  if (!P.jump) { if (spd > 8 && !back) play(P, 'Run', 0.2, 0.85); else if (spd > 1.2) play(P, 'Walk', 0.2, back ? -1 : 1.1); else play(P, 'Idle') }
-  if (P.m.mixer) P.m.mixer.update(dt);
-  // heavy footsteps
-  if (!P.jump && spd > 2) { P.stepT -= dt * spd / (spd > 8 ? 6 : 4.4); if (P.stepT <= 0) { P.stepT = 1; snd('steps', { vol: 0.35, x: P.x, z: P.z, gap: 0.2, off: rnd(0, 6), dur: 0.5, det: 0.1 }); shake(0.04); dust(P.x + rnd(-2, 2), P.z + rnd(-2, 2), 0.5) } }
+  const aiming = (al > 0.1 || inp.firing || !!lock) && !P.over;
+  const tw = aiming ? Math.atan2(dirX, dirZ) : P.yaw;
+  P.aim += clamp(angDiff(P.aim, tw), -TWIST * P.act * dt * (aiming ? 1 : 0.5), TWIST * P.act * dt * (aiming ? 1 : 0.5));
+  let twist = angDiff(P.yaw, P.aim);
+  if (Math.abs(twist) > ARC) { if (spd < 2 && !P.jump) P.yaw += clamp(twist - Math.sign(twist) * ARC, -LEG_TURN * dt, LEG_TURN * dt); twist = clamp(angDiff(P.yaw, P.aim), -ARC, ARC); P.aim = P.yaw + twist }
+  P.g.position.set(P.x, P.lift, P.z); P.g.rotation.y = P.yaw; P.g.updateMatrixWorld(true);
+  stepWalker(P.W, dt, { speed: P.spd, scale: P.W.scale, stepLen: 6.2, airborne: !!P.jump, accel: (P.spd - prev) / Math.max(dt, 1e-3), onStep: footfall }, twist);
   // aim point on the ground, for missiles and artillery
   P.dirX = dirX; P.dirZ = dirZ;
   if (inp.aimPt && !TOUCH) { P.aimX = inp.aimPt[0]; P.aimZ = inp.aimPt[1] } else { P.aimX = P.x + dirX * 40; P.aimZ = P.z + dirZ * 40 }
   if (lock) { P.aimX = lock.x; P.aimZ = lock.z }
   // ---- lasers: twin pulse beams, alternating arms; heat builds and vents ----
-  P.laserT -= dt; P.heat = Math.max(0, P.heat - dt * (P.over ? 0.45 : 0.3)); if (P.over && P.heat < 0.35) P.over = false;
-  if (inp.firing && !P.over && P.laserT <= 0) { P.laserT = 0.085; P.arm ^= 1; fireLaser(P.arm ? 1 : -1); P.heat += 0.04; if (P.heat >= 1) { P.over = true; snd('servo', { vol: 0.6, x: P.x, z: P.z }) } }
+  // shared heat: lasers, missiles and jump jets all add to it; standing still vents faster; at 100 % the mech shuts down
+  P.laserT -= dt; P.heat = Math.max(0, P.heat - dt * (P.over ? 0.24 : (spd < 1 ? 0.34 : 0.22) * P.cool));
+  if (P.over) { P.shutT -= dt; if (P.shutT <= 0) { P.over = false; snd('poweron', { vol: 0.6, x: P.x, z: P.z }); if (U.onMsg) U.onMsg('Systems Online', '') } }
+  if (inp.firing && !P.over && P.laserT <= 0) { P.laserT = 0.085; P.arm ^= 1; fireLaser(P.arm ? 1 : -1); addHeat(0.05) }
   P.mslCd = Math.max(0, P.mslCd - dt); P.strCd = Math.max(0, P.strCd - dt); P.jmpCd = Math.max(0, P.jmpCd - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   if (inp.missile) fireMissiles(); if (inp.strike) callStrike(); if (inp.jump) jumpJets(mx, mz);
   inp.missile = inp.strike = inp.jump = false;
 }
+export function addHeat(h) { if (P.over) return; P.heat += h; if (P.heat >= 1) { P.heat = 1; P.over = true; P.shutT = 3; P.spd *= 0.3; snd('servo', { vol: 0.8, x: P.x, z: P.z, rate: 0.7 }); kickTorso(P.W, 0.12); if (U.onMsg) U.onMsg('Overheat', 'Shutdown · Rebooting'); } }
 function fireLaser(side) {
-  const [ox, oy, oz] = mount(side, 8.2, 2.7, 3.6);
-  let t = P.lock; if (t && Math.abs(angDiff(P.yaw, Math.atan2(t.x - P.x, t.z - P.z))) > 0.45) t = null; let tx, ty, tz;
-  if (t) { tx = t.x + rnd(-.6, .6); ty = t.fly ? t.fly + 1 : t.hh * 0.55; tz = t.z + rnd(-.6, .6) } else { tx = ox + Math.sin(P.yaw) * LASER_RANGE; ty = 3; tz = oz + Math.cos(P.yaw) * LASER_RANGE }
+  const [ox, oy, oz] = mount(side, 7.4, 4.2, 5.4); kickTorso(P.W, 0.008);
+  let t = P.lock; if (t && Math.abs(angDiff(P.aim, Math.atan2(t.x - P.x, t.z - P.z))) > 0.45) t = null; let tx, ty, tz;
+  if (t) { tx = t.x + rnd(-.6, .6); ty = t.fly ? t.fly + 1 : t.hh * 0.55; tz = t.z + rnd(-.6, .6) } else { tx = ox + Math.sin(P.aim) * LASER_RANGE; ty = 3; tz = oz + Math.cos(P.aim) * LASER_RANGE }
   let dx = tx - ox, dy = ty - oy, dz = tz - oz; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
   let end = Math.min(LASER_RANGE, L + (t ? 0 : 0)), hitE = null, hitB = null;
   if (dy < 0) { const tg = -oy / dy; if (tg < end) end = tg }
@@ -119,19 +135,19 @@ function fireLaser(side) {
   beam(ox, oy, oz, bx, by, bz); muzzle(ox, oy, oz);
   snd(P.arm ? 'laser' : 'laser2', { vol: 0.32, rate: 1.15, det: 0.1, gap: 0.04, x: P.x, z: P.z });
   beamHit(bx, by, bz, undefined, hitB ? 1 : 0);
-  if (hitE) damage(hitE, 11, bx, by, bz);
+  if (hitE) damage(hitE, 11 * P.lzr, bx, by, bz);
   else if (hitB) hurtBuilding(hitB, 3, true, bx, by, bz);
   else if (Math.random() < 0.15) FX.scorch.add(bx, bz, rnd(1.2, 2.2));
 }
 // ---- missile salvo: 14 rockets ripple out of the shoulder pods, climb, then home on up to six locks ----
 function fireMissiles() {
-  if (P.mslCd > 0 || !P.alive) return; P.mslCd = P.mslMax;
+  if (P.mslCd > 0 || !P.alive || P.over) return; P.mslCd = P.mslMax; addHeat(0.26);
   const tg = [], cand = U.list.filter(e => e.alive).map(e => ({ e, d: Math.hypot(e.x - P.aimX, e.z - P.aimZ) })).filter(o => o.d < 45 && Math.hypot(o.e.x - P.x, o.e.z - P.z) < 110).sort((a, b) => a.d - b.d);
   for (const o of cand.slice(0, 6)) tg.push(o.e);
   snd('lock', { vol: 0.5, gap: 0.2, dur: 0.6 });
-  const n = 14;
+  const n = 14 + P.extraMsl;
   for (let i = 0; i < n; i++) later(i * 0.045, () => {
-    if (!P.alive) return; const side = i & 1 ? 1 : -1; const [x, y, z] = mount(side, 11.6, -1, 2.1);
+    if (!P.alive) return; const side = i & 1 ? 1 : -1; const [x, y, z] = mount(side, 12.4, -0.4, 3.4); kickTorso(P.W, 0.012);
     const t = tg.length ? tg[i % tg.length] : null;
     const a = P.aim + rnd(-0.9, 0.9);
     U.missiles.push({ x, y, z, vx: Math.sin(a) * 8, vy: rnd(18, 26), vz: Math.cos(a) * 8, t, gx: P.aimX + rnd(-7, 7), gz: P.aimZ + rnd(-7, 7), age: 0, sp: 26, mine: true });
@@ -166,7 +182,7 @@ export function blast(x, y, z, size, r, dmg, mine, cityDmg = 0) {
 }
 // ---- artillery: a ring marks the spot, then ten heavy shells walk across it ----
 function callStrike() {
-  if (P.strCd > 0 || !P.alive) return; P.strCd = P.strMax;
+  if (P.strCd > 0 || !P.alive || P.over) return; P.strCd = P.strMax;
   const x = P.aimX, z = P.aimZ, s = { x, z, t: 0, n: 0 }; U.strikes.push(s);
   snd('artillery', { vol: 0.55, rate: 0.9 }); snd('v_target', { vol: 0.55, delay: 0.2 });
 }
@@ -181,7 +197,7 @@ function stepStrikes(dt) {
 }
 // ---- jump jets: a leap of up to 30 m and a shockwave on landing ----
 function jumpJets(mx, mz) {
-  if (P.jmpCd > 0 || P.jump || !P.alive) return; P.jmpCd = P.jmpMax;
+  if (P.jmpCd > 0 || P.jump || !P.alive || P.over) return; P.jmpCd = P.jmpMax; addHeat(0.2);
   let dx = mx, dz = mz; if (Math.hypot(dx, dz) < 0.2) { dx = Math.sin(P.aim); dz = Math.cos(P.aim) } const l = Math.hypot(dx, dz); dx /= l; dz /= l;
   // find a landing spot outside buildings, shortening the leap until one is clear
   let x1 = P.x, z1 = P.z; for (let d = 30; d >= 6; d -= 3) { const x = clamp(P.x + dx * d, -ARENA, ARENA), z = clamp(P.z + dz * d, -ARENA, ARENA); const q = { x, z }; pushOut(q, P.r); if (Math.hypot(q.x - x, q.z - z) < 0.1) { x1 = x; z1 = z; break } }
@@ -238,7 +254,7 @@ function steer(e, tx, tz, dt, stop) {
     if (!ok) for (const a of [0.6, 1.2, 1.7]) { for (const s of [e.side, -e.side]) { const c = Math.cos(a * s), sn = Math.sin(a * s), nx = dx * c - dz * sn, nz = dx * sn + dz * c;
       if (!rayCity(e.x, 2, e.z, nx, 0, nz, 12)) { dx = nx; dz = nz; ok = true; e.side = s; break } } if (ok) break }
   }
-  const sp = e.k.sp; const k = 1 - Math.exp(-dt * 3);
+  const far = Math.hypot(P.x - e.x, P.z - e.z), sp = e.k.sp * (e.hunt && far > 70 ? 1.7 : 1); const k = 1 - Math.exp(-dt * 3);
   e.vx += (dx * sp - e.vx) * k; e.vz += (dz * sp - e.vz) * k; return d;
 }
 function hasLOS(e, tx, ty, tz) { const ey = (e.fly || 0) + e.hh * 0.6; let dx = tx - e.x, dy = ty - ey, dz = tz - e.z; const L = Math.hypot(dx, dy, dz); const h = rayCity(e.x, ey, e.z, dx / L, dy / L, dz / L, L - 2); return !h }

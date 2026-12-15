@@ -2,11 +2,11 @@
 import { THREE, $, S, cam, TOUCH, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, ARENA, PITCH, draw, stepCam, stepLater, clearLater, later, shake, lowerRes } from './core.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion } from './fx.js';
 import { initCity, stepCity, fadeOccluders, followSun, WARDS, B, CITY, wardOf, clearRubble } from './city.js';
-import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND } from './units.js';
+import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND, BASE } from './units.js';
 import { loadSfx, snd, unlock, music, pauseAudio, setMusicOn, setSfxVol, stepAmbience, AUDIO } from './audio.js';
 
-const VERSION = '0.1.1';
-const CHANGES = [['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
+const VERSION = '0.2.0';
+const CHANGES = [['0.2.0', 'A new STORM-7 built for Mech Storm, walking like a mech: the legs steer like a tank and plant every footfall, the torso is a turret that twists toward your aim. Shared heat with a shutdown, stomping, an upgrade between waves, and enemies reach you faster.'], ['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
 export const G = { state: 'load', wave: 0, queue: [], spawnT: 0, breakT: 0, edges: [0, 1], paused: false, bot: SHOWCASE, best: +(localStorage.msBest || 0), boss: null, lostMsg: {} };
 const DE = document.documentElement;
 DE.classList.toggle('showcase', SHOWCASE); if (SHOWCASE) DE.classList.add('sc-wait');
@@ -37,6 +37,7 @@ $('touch').addEventListener('touchend', tend); $('touch').addEventListener('touc
 for (const [id, f] of [['bMsl', 'missile'], ['bStr', 'strike'], ['bJmp', 'jump']]) $(id).addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); unlock(); INP[f] = true }, { passive: false });
 $('bPause').addEventListener('click', () => pause(true));
 function readInput() {
+  if (window.__drive) { Object.assign(INP, window.__drive); return } // test hook
   if (G.bot) return botInput();
   let mx = 0, mz = 0; if (K.KeyW || K.ArrowUp) mz -= 1; if (K.KeyS || K.ArrowDown) mz += 1; if (K.KeyA || K.ArrowLeft) mx -= 1; if (K.KeyD || K.ArrowRight) mx += 1;
   if (STK.L.id >= 0) { mx = STK.L.dx; mz = STK.L.dy }
@@ -73,27 +74,49 @@ function buildWave(n) {
 const ROADS = [-2 * PITCH, -PITCH, 0, PITCH, 2 * PITCH];
 function edgePoint(e, fly) { const r = ROADS[1 + ((Math.random() * 3) | 0)] + rnd(-4, 4), far = fly ? ARENA + 90 : ARENA - 4;
   return e === 0 ? [r, -far] : e === 1 ? [far, r] : e === 2 ? [r, far] : [-far, r] }
+function nearEdge() { const d = [P.z + ARENA, ARENA - P.x, ARENA - P.z, P.x + ARENA]; return d.indexOf(Math.min(...d)) }
+function nearPoint(e) { const r = ROADS.slice(1, 4).reduce((a, b) => Math.abs(b - (e & 1 ? P.z : P.x)) < Math.abs(a - (e & 1 ? P.z : P.x)) ? b : a) + rnd(-3, 3), far = ARENA - 4;
+  return e === 0 ? [r, -far] : e === 1 ? [far, r] : e === 2 ? [r, far] : [-far, r] }
 function startWave() {
-  G.wave++; G.queue = buildWave(G.wave); G.spawnT = 1.5; G.state = 'play'; G.edges = [(Math.random() * 4) | 0]; G.edges.push((G.edges[0] + 1 + ((Math.random() * 3) | 0)) % 4);
+  G.sent = false; G.wave++; G.queue = buildWave(G.wave); G.spawnT = 0.8; G.state = 'play'; G.edges = [(Math.random() * 4) | 0]; G.edges.push((G.edges[0] + 1 + ((Math.random() * 3) | 0)) % 4);
   const dir = ['North', 'East', 'South', 'West'];
   msg('Wave ' + G.wave, G.wave % 5 === 0 ? 'Heavy Signature Inbound' : 'Contacts From The ' + dir[G.edges[0]] + ' And ' + dir[G.edges[1]]);
   snd('v_detected', { vol: 0.6, delay: 0.3 }); snd('dalert', { vol: 0.4 });
   music(G.wave % 5 === 0 ? 'boss' : 'fight'); cap('Wave ' + G.wave, 'Hold the wards');
 }
 function stepWave(dt) {
-  if (G.state === 'break') { G.breakT -= dt; $('wv').textContent = G.wave ? 'Next Wave ' + Math.ceil(G.breakT) : 'Deploying'; if (G.breakT <= 0) startWave(); return }
+  if (G.state === 'break') { G.breakT -= dt; if (G.breakT <= 0 && offer) takeUpgrade(0); $('wv').textContent = G.wave ? 'Next Wave In ' + Math.ceil(G.breakT) : 'Deploying'; if (G.breakT <= 0) startWave(); return }
   if (G.state !== 'play') return;
   G.spawnT -= dt; const alive = U.list.filter(e => e.alive && !e.leave).length, capN = TOUCH ? 11 : 15;
   if (G.spawnT <= 0 && G.queue.length && alive < capN) {
-    G.spawnT = rnd(3.5, 6.5) * (G.wave < 3 ? 1.2 : 1); const edge = G.edges[(Math.random() * G.edges.length) | 0], n = Math.min(G.queue.length, 1 + ((Math.random() * 3) | 0));
-    for (let i = 0; i < n; i++) { const k = G.queue.shift(), fly = !!KIND[k].fly, [x, z] = edgePoint(edge, fly);
+    G.spawnT = rnd(3.5, 6.5) * (G.wave < 3 ? 1.2 : 1); const first = !G.sent; G.sent = true; const edge = first ? nearEdge() : G.edges[(Math.random() * G.edges.length) | 0], n = Math.min(G.queue.length, 1 + ((Math.random() * 3) | 0));
+    for (let i = 0; i < n; i++) { const k = G.queue.shift(), fly = !!KIND[k].fly, [x, z] = first && !fly ? nearPoint(edge) : edgePoint(edge, fly);
       const e = spawnEnemy(k, x + rnd(-3, 3) * i, z + rnd(-3, 3) * i, { ward: wardOf(x + rnd(-2, 2) || 1, z + rnd(-2, 2) || 1), cargo: k === 'dropship' ? 3 : 0, hunt: k !== 'dropship' && Math.random() < 0.6, hpK: 1 + (G.wave - 1) * 0.06 });
       if (k === 'boss') { G.boss = e; msg('Warlord', 'Heavy Assault Frame'); snd('growl', { vol: 0.9 }); cap('Boss', 'Heavy assault frame') }
       if (k === 'gunship') snd('ship', { vol: 0.5, x: e.x, z: e.z }) } }
   if (!G.queue.length && alive === 0) waveClear();
 }
+// one upgrade between waves: three cards, tap one (or press 1, 2, 3); auto-picks the first if time runs out
+const UPG = [
+  ['Coolant Loop', 'Heat vents 25 % faster', () => P.cool *= 1.25],
+  ['Missile Racks', '+4 missiles per salvo', () => P.extraMsl += 4],
+  ['Armor Plating', '+250 armor, fully repaired', () => { P.max += 250; P.hp = P.max }],
+  ['Actuators', 'Legs and torso turn 25 % faster', () => P.act *= 1.25],
+  ['Focusing Lens', 'Lasers hit 20 % harder', () => P.lzr *= 1.2],
+  ['Jet Booster', 'Jump jets recharge 30 % faster', () => P.jmpMax *= 0.7]];
+let offer = null;
+function offerUpgrades() {
+  const pool = UPG.slice().sort(() => Math.random() - 0.5); offer = pool.slice(0, 3);
+  if (G.bot || SHOWCASE) { offer[0][2](); offer = null; return }
+  $('upg').innerHTML = '<div class="uh">Choose An Upgrade</div>' + offer.map((u, i) => `<button class="uc" data-i="${i}"><b>${i + 1}</b><span>${u[0]}</span><i>${u[1]}</i></button>`).join('');
+  $('upg').classList.add('on');
+}
+function takeUpgrade(i) { if (!offer || !offer[i]) return; offer[i][2](); msg(offer[i][0], offer[i][1]); offer = null; $('upg').classList.remove('on'); snd('poweron', { vol: 0.5 }) }
+$('upg').addEventListener('click', e => { const b = e.target.closest('.uc'); if (b) takeUpgrade(+b.dataset.i) });
+addEventListener('keydown', e => { if (offer && /^Digit[1-3]$/.test(e.code)) takeUpgrade(+e.code.slice(5) - 1) });
+U.onMsg = (t, s) => msg(t, s);
 function waveClear() {
-  G.state = 'break'; G.breakT = 9; G.boss = null;
+  G.state = 'break'; G.breakT = 11; G.boss = null; later(2.2, offerUpgrades);
   const held = WARDS.reduce((s, w) => s + w.hp, 0) / 4, bonus = Math.round(held * 1500 * G.wave);
   U.score += bonus; P.hp = Math.min(P.max, P.hp + P.max * 0.35);
   msg('Wave ' + G.wave + ' Cleared', 'City Held ' + Math.round(held * 100) + ' %  ·  Bonus ' + bonus.toLocaleString() + '  ·  Armor Repaired');
@@ -147,7 +170,7 @@ function hud(dt) {
 function setState(s) { G.state = s; for (const id of ['title', 'over', 'pause']) $(id).classList.remove('on'); $('hud').classList.toggle('on', s === 'play' || s === 'break') }
 function start() {
   unlock(); clearUnits(); clearFX(); clearLater(); resetCity(); resetPlayer(); G.wave = 0; G.lostMsg = {}; U.score = 0; CITY.collateral = 0;
-  CAM.title = false; setState('break'); G.breakT = 2.5; P.god = G.bot;
+  CAM.title = false; setState('break'); G.breakT = 2.5; offer = null; $('upg').classList.remove('on'); P.god = G.bot;
   if (SHOWCASE) { later(1.2, () => DE.classList.remove('sc-wait')) }
 }
 let cityReset = null;

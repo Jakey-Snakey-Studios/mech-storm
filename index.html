@@ -124,10 +124,19 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 .thr{position:absolute;left:0;top:0;display:none;width:0;height:0;margin:-9px 0 0 -14px;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:16px solid var(--red);filter:drop-shadow(0 0 4px rgba(255,74,58,.8));transform-origin:14px 9px}
 .thr.air{border-left-color:var(--hz)}
 .showcase #thrs{display:none}
+#upg{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:6;display:none;flex-wrap:wrap;justify-content:center;gap:10px;width:min(760px,94vw);pointer-events:auto}
+#upg.on{display:flex}
+#upg .uh{width:100%;text-align:center;font:700 15px Ox;letter-spacing:.12em;color:var(--hz);text-shadow:0 2px 6px #000}
+#upg .uc{flex:1 1 180px;max-width:240px;min-height:44px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;text-align:left;background:rgba(14,19,25,.92);border:1px solid #3a4652;border-left:4px solid var(--hz);color:var(--txt);padding:10px 14px;cursor:pointer;font:600 15px Sa}
+#upg .uc:hover,#upg .uc:focus-visible{border-color:var(--hz);outline:none}
+#upg .uc b{grid-row:span 2;font:800 22px Ox;color:var(--hz)}
+#upg .uc span{font:700 15px Ox}
+#upg .uc i{font-style:normal;font-size:13px;color:#a9b6c0}
 </style></head>
 <body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
 <div id="thrs"></div>
+<div id="upg"></div>
 <div id="hud">
   <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div class="bar" id="htw"><i id="htI"></i></div>
     <div class="row"><span>Score <b id="sc">0</b></span><span>Collateral <b id="cl">0</b></span></div></div>
@@ -144,8 +153,8 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="tbtn"><div class="tb" id="bJmp"><span>Jump</span></div><div class="tb" id="bStr"><span>Artillery</span></div><div class="tb" id="bMsl"><span>Missiles</span></div></div>
 <div id="title" class="scr"><div id="logo">MECH <span>STORM</span></div><div id="tag">Hold The City. Fire Everything. Mind The Collateral.</div>
   <button class="btn" id="bDeploy">Deploy</button><div id="best"></div>
-  <div id="help"><span class="k"><b>WASD</b> Walk · <b>Mouse</b> Aim · <b>Hold Left Click</b> Lasers · <b>Right Click</b> Missiles · <b>Q</b> Artillery · <b>Space</b> Jump Jets · <b>Esc</b> Pause</span>
-    <span class="t"><b>Left Thumb</b> Walk · <b>Right Thumb</b> Aim And Fire Lasers · Buttons For <b>Missiles</b>, <b>Artillery</b> And <b>Jump Jets</b></span><br>
+  <div id="help"><span class="k"><b>WASD</b> Steer The Legs · <b>Mouse</b> Twist The Torso · <b>Hold Left Click</b> Lasers · <b>Right Click</b> Missiles · <b>Q</b> Artillery · <b>Space</b> Jump Jets · <b>Esc</b> Pause · Watch Your Heat</span>
+    <span class="t"><b>Left Thumb</b> Steers The Legs · <b>Right Thumb</b> Twists The Torso And Fires · Buttons For <b>Missiles</b>, <b>Artillery</b> And <b>Jump Jets</b></span><br>
     Enemies go for the buildings. Every ward you keep standing scores at the end of a wave; every building you knock down yourself costs you.</div>
   <div id="ver"></div><div id="chg" class="plate"></div></div>
 <div id="pause" class="scr"><div style="font:800 clamp(36px,7vw,72px)/1 Ox;letter-spacing:.04em">Paused</div><div style="margin:20px 0"><button class="tg" id="tgMus">Music</button><button class="tg" id="tgSfx">Sound</button></div>

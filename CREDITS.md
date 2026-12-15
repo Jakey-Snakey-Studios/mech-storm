@@ -1,7 +1,8 @@
 # Mech Storm Credits
 
 ## Mechs And Vehicles
-- Player mech and walkers: Animated Mech Pack by Quaternius, CC0.
+- STORM-7 (player mech): Jakey Snakey Studios, generated with Meshy and cut into parts in Blender.
+- Walkers: Animated Mech Pack by Quaternius, CC0.
 - "Heavy Evil Mech Concept II" by 3DWorkbench, CC BY 4.0, Sketchfab (the Warlord boss).
 - "N-Gen Mech Transformer" by VertaScan, CC BY 4.0, Sketchfab (elite walker).
 - "Mammoth Tank Mk II" by GoobNoob, CC BY 4.0, Sketchfab (heavy tank).
