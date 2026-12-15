@@ -62,7 +62,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var
 #mech .nm{display:flex;justify-content:space-between;align-items:baseline;font:700 15px Ox;letter-spacing:.08em;color:var(--hz)}#mech .nm em{font:600 13px Sa;color:var(--dim);font-style:normal;letter-spacing:0}
 .bar{height:9px;background:#0a0e12;border:1px solid #29343c;margin-top:5px}.bar i{display:block;height:100%;width:100%;transition:width .12s}
 #hpw i{background:linear-gradient(90deg,#d7e6ee,#fff)}#hpw.low i{background:var(--red)}
-#htw{height:5px}#htw i{background:var(--cy)}#htw.over i{background:var(--red);animation:blink .3s infinite}
+#lout{display:block;font:600 11px/14px Sa;color:var(--dim);margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lout b{color:var(--hz)}
 @keyframes blink{50%{opacity:.35}}
 #mech .row{display:flex;justify-content:space-between;font:600 13px Sa;color:var(--dim);margin-top:5px}#mech .row b{font:700 16px Ox;color:var(--txt);font-variant-numeric:tabular-nums}
 #wards{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;padding:7px 10px}
@@ -138,7 +138,7 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="thrs"></div>
 <div id="upg"></div>
 <div id="hud">
-  <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div class="bar" id="htw"><i id="htI"></i></div>
+  <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div id="lout"></div>
     <div class="row"><span>Score <b id="sc">0</b></span><span>Collateral <b id="cl">0</b></span></div></div>
   <div id="wards" class="plate"></div>
   <div id="wave" class="plate"><div id="wv">Wave 1</div><small>Hostiles <b id="hs">0</b></small></div>
@@ -146,14 +146,14 @@ html.showcase #title,html.showcase #bPause{display:none!important}
   <canvas id="radar" width="220" height="220"></canvas>
   <div id="boss" class="plate">WARLORD<div><i></i></div></div>
   <div id="msg"><span id="msgT"></span><span id="msgS"></span></div><div id="float"></div>
-  <div id="wpn"><div class="w plate"><kbd>LMB</kbd><b>Lasers</b>Hold To Fire</div><div class="w plate" id="bMslD"><kbd>RMB</kbd><b>Missiles</b>14-Rocket Salvo</div><div class="w plate" id="bStrD"><kbd>Q</kbd><b>Artillery</b>At The Reticle</div><div class="w plate" id="bJmpD"><kbd>Space</kbd><b>Jump Jets</b>Leap And Slam</div></div>
+  <div id="wpn"><div class="w plate"><kbd>LMB</kbd><b>Guns</b>Hold To Fire</div><div class="w plate" id="bMslD"><kbd>RMB</kbd><b>Missiles</b>Hold A Target To Lock</div><div class="w plate" id="bStrD"><kbd>Q</kbd><b>Artillery</b>At The Reticle</div><div class="w plate" id="bJmpD"><kbd>Space</kbd><b>Jump Jets</b>Leap And Slam</div></div>
 </div>
 <div id="ret"></div>
 <div id="touch"><div class="stk" id="stL"><i></i></div><div class="stk" id="stR"><i></i></div></div>
 <div id="tbtn"><div class="tb" id="bJmp"><span>Jump</span></div><div class="tb" id="bStr"><span>Artillery</span></div><div class="tb" id="bMsl"><span>Missiles</span></div></div>
 <div id="title" class="scr"><div id="logo">MECH <span>STORM</span></div><div id="tag">Hold The City. Fire Everything. Mind The Collateral.</div>
   <button class="btn" id="bDeploy">Deploy</button><div id="best"></div>
-  <div id="help"><span class="k"><b>WASD</b> Steer The Legs · <b>Mouse</b> Twist The Torso · <b>Hold Left Click</b> Lasers · <b>Right Click</b> Missiles · <b>Q</b> Artillery · <b>Space</b> Jump Jets · <b>Esc</b> Pause · Watch Your Heat</span>
+  <div id="help"><span class="k"><b>WASD</b> Steer The Legs · <b>Mouse</b> Twist The Torso · <b>Hold Left Click</b> Lasers · <b>Right Click</b> Missiles · <b>Q</b> Artillery · <b>Space</b> Jump Jets · <b>Esc</b> Pause · Heavies Drop Weapon Crates</span>
     <span class="t"><b>Left Thumb</b> Steers The Legs · <b>Right Thumb</b> Twists The Torso And Fires · Buttons For <b>Missiles</b>, <b>Artillery</b> And <b>Jump Jets</b></span><br>
     Enemies go for the buildings. Every ward you keep standing scores at the end of a wave; every building you knock down yourself costs you.</div>
   <div id="ver"></div><div id="chg" class="plate"></div></div>

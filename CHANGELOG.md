@@ -1,5 +1,16 @@
 # Mech Storm Changelog
 
+## 0.3.0 (Dec 15, 2026) Void Ace Weapons
+- Overheating is gone: fire as long as you like.
+- Guns now work the Void Ace way: fast glowing bolts from alternating arm cannons, aimed at the target's lead point. Up to one shot in five streaks just past a small target at range.
+- Missile lock-on: keep an enemy under the reticle and a ring closes on it, then locks (red). Locked salvos home on it.
+- Weapon crates: heavies, gunships, dropships, elites and the boss often drop a glowing crate. Walk over it for a new weapon or the next Mk (Mk I, II, III, up to 65 % stronger).
+  - Guns: Pulse Laser, Rapid Blaster, Ion Cannon (stalls machines it hits), Mass Driver (heavy slugs that knock enemies back and break buildings).
+  - Launchers: Missile Rack, Swarm Pod (24 mini rockets), Torpedo (one huge rocket that levels a block).
+  - Shoulder turrets: Auto-Turret (fires at the nearest enemy), Point Defense (shoots down rockets and shells).
+- The Coolant Loop upgrade is now the Autoloader: missiles reload 20 % faster.
+- Wider camera: it sits higher and further back, showing about 1.5 times as much of the city.
+
 ## 0.2.0 (Dec 15, 2026) Mech Feel
 - New STORM-7: our own heavy mech in hazard orange and gunmetal (Meshy), cut into eight rigid parts in Blender: pelvis, torso, thighs, shins and feet.
 - It walks like a mech, driven by code instead of human animations. The legs steer like a tank: they turn at a capped rate and only walk the way they face, with a throttle-up and a short coast. Each foot plants on the street and stays put while the body passes over it, with a thump, dust and screen shake on every footfall. The hips drop and sway with the stride.

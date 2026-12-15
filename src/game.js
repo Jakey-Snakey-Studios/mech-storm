@@ -2,11 +2,12 @@
 import { THREE, $, S, cam, TOUCH, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, ARENA, PITCH, draw, stepCam, stepLater, clearLater, later, shake, lowerRes } from './core.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion } from './fx.js';
 import { initCity, stepCity, fadeOccluders, followSun, WARDS, B, CITY, wardOf, clearRubble } from './city.js';
-import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND, BASE } from './units.js';
+import * as UN from './units.js';
+import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND, BASE, wname } from './units.js';
 import { loadSfx, snd, unlock, music, pauseAudio, setMusicOn, setSfxVol, stepAmbience, AUDIO } from './audio.js';
 
-const VERSION = '0.2.0';
-const CHANGES = [['0.2.0', 'A new STORM-7 built for Mech Storm, walking like a mech: the legs steer like a tank and plant every footfall, the torso is a turret that twists toward your aim. Shared heat with a shutdown, stomping, an upgrade between waves, and enemies reach you faster.'], ['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
+const VERSION = '0.3.0';
+const CHANGES = [['0.3.0', 'No more overheating. Weapons from Void Ace: fast glowing bolts aimed at the lead point, missile lock-on, and weapon crates from heavy enemies with four guns, three launchers and two shoulder turrets, each up to Mk III. Wider camera.'], ['0.2.0', 'A new STORM-7 built for Mech Storm, walking like a mech: the legs steer like a tank and plant every footfall, the torso is a turret that twists toward your aim. Shared heat with a shutdown, stomping, an upgrade between waves, and enemies reach you faster.'], ['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
 export const G = { state: 'load', wave: 0, queue: [], spawnT: 0, breakT: 0, edges: [0, 1], paused: false, bot: SHOWCASE, best: +(localStorage.msBest || 0), boss: null, lostMsg: {} };
 const DE = document.documentElement;
 DE.classList.toggle('showcase', SHOWCASE); if (SHOWCASE) DE.classList.add('sc-wait');
@@ -98,11 +99,11 @@ function stepWave(dt) {
 }
 // one upgrade between waves: three cards, tap one (or press 1, 2, 3); auto-picks the first if time runs out
 const UPG = [
-  ['Coolant Loop', 'Heat vents 25 % faster', () => P.cool *= 1.25],
+  ['Autoloader', 'Missiles reload 20 % faster', () => P.reload *= 0.8],
   ['Missile Racks', '+4 missiles per salvo', () => P.extraMsl += 4],
   ['Armor Plating', '+250 armor, fully repaired', () => { P.max += 250; P.hp = P.max }],
   ['Actuators', 'Legs and torso turn 25 % faster', () => P.act *= 1.25],
-  ['Focusing Lens', 'Lasers hit 20 % harder', () => P.lzr *= 1.2],
+  ['Focusing Lens', 'Guns hit 20 % harder', () => P.lzr *= 1.2],
   ['Jet Booster', 'Jump jets recharge 30 % faster', () => P.jmpMax *= 0.7]];
 let offer = null;
 function offerUpgrades() {
@@ -115,6 +116,7 @@ function takeUpgrade(i) { if (!offer || !offer[i]) return; offer[i][2](); msg(of
 $('upg').addEventListener('click', e => { const b = e.target.closest('.uc'); if (b) takeUpgrade(+b.dataset.i) });
 addEventListener('keydown', e => { if (offer && /^Digit[1-3]$/.test(e.code)) takeUpgrade(+e.code.slice(5) - 1) });
 U.onMsg = (t, s) => msg(t, s);
+U.onLoadout = () => { $('lout').innerHTML = `<b>${wname(P.gun)}</b> · ${wname(P.lnc)}${P.tur ? ' · ' + wname(P.tur) : ''}`; $('bMsl').querySelector('span').textContent = { salvo: 'Missiles', swarm: 'Swarm', torp: 'Torpedo' }[P.lnc] };
 function waveClear() {
   G.state = 'break'; G.breakT = 11; G.boss = null; later(2.2, offerUpgrades);
   const held = WARDS.reduce((s, w) => s + w.hp, 0) / 4, bonus = Math.round(held * 1500 * G.wave);
@@ -150,7 +152,6 @@ let hudT = 0;
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   $('hpI').style.width = (P.hp / P.max * 100) + '%'; $('hpw').classList.toggle('low', P.hp < P.max * 0.3); $('hpN').textContent = Math.ceil(P.hp);
-  $('htI').style.width = (P.heat * 100) + '%'; $('htw').classList.toggle('over', P.over);
   $('sc').textContent = Math.max(0, U.score).toLocaleString();
   if (G.state === 'play') $('wv').textContent = 'Wave ' + G.wave;
   $('hs').textContent = U.list.filter(e => e.alive && !e.leave).length + G.queue.length;
@@ -169,7 +170,7 @@ function hud(dt) {
 // ================= flow =================
 function setState(s) { G.state = s; for (const id of ['title', 'over', 'pause']) $(id).classList.remove('on'); $('hud').classList.toggle('on', s === 'play' || s === 'break') }
 function start() {
-  unlock(); clearUnits(); clearFX(); clearLater(); resetCity(); resetPlayer(); G.wave = 0; G.lostMsg = {}; U.score = 0; CITY.collateral = 0;
+  unlock(); clearUnits(); clearFX(); clearLater(); resetCity(); resetPlayer(); U.onLoadout(); G.wave = 0; G.lostMsg = {}; U.score = 0; CITY.collateral = 0;
   CAM.title = false; setState('break'); G.breakT = 2.5; offer = null; $('upg').classList.remove('on'); P.god = G.bot;
   if (SHOWCASE) { later(1.2, () => DE.classList.remove('sc-wait')) }
 }
@@ -238,4 +239,4 @@ function makeCityReset() {
 }
 boot();
 // test hook for automated checks (Playwright): state, units and a few controls
-window.MS = { FX, INP, G, P, U, B, WARDS, CITY, STATS, AUDIO, start, startWave, spawnEnemy, explosion, bot(on) { G.bot = on; P.god = on }, kill() { for (const e of U.list) if (e.alive) damage(e, 1e6, e.x, 2, e.z) }, version: VERSION };
+window.MS = { UN, FX, INP, G, P, U, B, WARDS, CITY, STATS, AUDIO, start, startWave, spawnEnemy, explosion, bot(on) { G.bot = on; P.god = on }, kill() { for (const e of U.list) if (e.alive) damage(e, 1e6, e.x, 2, e.z) }, version: VERSION };

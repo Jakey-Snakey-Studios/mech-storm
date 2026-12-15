@@ -25,7 +25,7 @@ R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 export const S = new THREE.Scene();
 export const FOG = 0x2a3442;
-S.background = new THREE.Color(FOG); S.fog = new THREE.FogExp2(FOG, 0.0042);
+S.background = new THREE.Color(FOG); S.fog = new THREE.FogExp2(FOG, 0.0031);
 export const cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 4, 900);
 export const draw = () => R.render(S, cam);
 export const VIEW = { h: 62, back: 44 };
@@ -33,7 +33,7 @@ export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // portrait sees the same width of street by pulling the camera back
   const a = cam.aspect, k = a < 1 ? clamp(1.25 / a, 1, 2.1) : a < 1.5 ? 1.12 : 1;
-  VIEW.h = 50 * k; VIEW.back = 35 * k;
+  VIEW.h = 74 * k; VIEW.back = 50 * k; // wide view: about 1.5x the street of 0.2
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', fitView); fitView();

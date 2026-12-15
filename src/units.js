@@ -2,7 +2,7 @@
 // objects with smoke trails; artillery shells fall from the sky after a telegraph ring.
 import { THREE, S, TOUCH, PHONE, rnd, clamp, lerp, angDiff, load, fit, ARENA, PITCH, CLOCK, shake, hitStop, later } from './core.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
-import { FX, beam, beamHit, muzzle, tracer, trail, explosion, sparks, dust, ring, flash } from './fx.js';
+import { FX, beam, beamHit, muzzle, muzzleLight, tracer, trail, explosion, sparks, dust, ring, flash } from './fx.js';
 import { rayCity, inBuilding, pushOut, hurtBuilding, splashCity, nearestBuilding, edgeDist, wardOf, WARDS, B } from './city.js';
 import { snd } from './audio.js';
 import { buildRig, stepWalker, kickTorso, resetWalker } from './walker.js';
@@ -18,7 +18,7 @@ const KIND = {
   elite: { f: 'ngen', h: 11.5, hp: 650, sp: 5.5, r: 3.6, wpn: 'beam', dmg: 34, cd: 5, range: 58, score: 900, boom: 1.6, big: true },
   boss: { f: 'boss', h: 19, hp: 4200, sp: 4.2, r: 7, wpn: 'boss', dmg: 40, cd: 3, range: 70, score: 6000, boom: 3, big: true },
 };
-export const U = { list: [], shots: [], missiles: [], strikes: [], kills: 0, score: 0 };
+export const U = { list: [], shots: [], missiles: [], strikes: [], bolts: [], crates: [], kills: 0, score: 0 };
 const WRECK = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1 });
 
 export async function loadUnits() {
@@ -47,14 +47,14 @@ function twist(bone, a) { if (!bone) return; bone.parent.getWorldQuaternion(_pq)
 export const P = { x: 0, z: 0, vx: 0, vz: 0, yaw: Math.PI, aim: Math.PI, hp: 1400, max: 1400, r: 4.2, alive: true,
   firing: false, aimX: 0, aimZ: -20, lock: null, laserT: 0, arm: 0, heat: 0, over: false,
   mslCd: 0, mslMax: 6.5, strCd: 0, strMax: 20, jmpCd: 0, jmpMax: 5.5, jump: null, hurtT: 0, stepT: 0, god: false,
-  shutT: 0, cool: 1, act: 1, extraMsl: 0, lzr: 1 };
+  act: 1, extraMsl: 0, lzr: 1, reload: 1, gun: 'pulse', lnc: 'salvo', tur: null, own: {}, lockT: 0, lockE: null, lockGr: 0 };
 export const BASE = { max: 1400, jmpMax: 5.5 };
 export function spawnPlayer() {
   P.W = buildRig(MOD.storm7.scene); P.g = fit(P.W.rig, { h: 13 }); S.add(P.g); P.m = { g: P.g, mixer: null, acts: {}, cur: null };
   P.W.scale = P.g.children[0].scale.x; P.spd = 0; P.deadT = 0;
 }
 export function resetPlayer() {
-  Object.assign(P, { max: BASE.max, jmpMax: BASE.jmpMax, cool: 1, act: 1, extraMsl: 0, lzr: 1, shutT: 0 }); Object.assign(P, { x: 0, z: 18, vx: 0, vz: 0, yaw: Math.PI, aim: Math.PI, hp: P.max, alive: true, mslCd: 0, strCd: 0, jmpCd: 0, jump: null, heat: 0, over: false, lock: null });
+  Object.assign(P, { max: BASE.max, jmpMax: BASE.jmpMax, act: 1, extraMsl: 0, lzr: 1, reload: 1, gun: 'pulse', lnc: 'salvo', tur: null, own: { pulse: 1, salvo: 1 }, lockT: 0, lockE: null, lockGr: 0 }); clearCrates(); U.bolts.length = 0; Object.assign(P, { x: 0, z: 18, vx: 0, vz: 0, yaw: Math.PI, aim: Math.PI, hp: P.max, alive: true, mslCd: 0, strCd: 0, jmpCd: 0, jump: null, heat: 0, over: false, lock: null });
   P.g.visible = true; P.g.position.set(0, 0, 18); P.g.rotation.y = P.yaw; P.spd = 0; P.deadT = 0; resetWalker(P.W); P.W.hips.position.copy(P.W.hip0); P.W.torso.rotation.set(0, 0, 0);
 }
 const LASER_RANGE = 72;
@@ -85,7 +85,7 @@ export function stepPlayer(dt, inp) {
     for (const s of [-1, 1]) { const [fx, fy, fz] = mount(s, 1.2, -0.6, 1.4, P.yaw); FX.fire.add({ x: fx, y: fy, z: fz, vx: rnd(-1, 1), vy: -14, vz: rnd(-1, 1), life: 0.25, s0: 1.6, s1: 0.6, c: [1, 0.7, 0.4], a0: 1, a1: 0 }); if (Math.random() < 0.4) trail(fx, fy - 1, fz, 1.2) }
     if (k >= 1) land(); }
   else {
-    if (ml > 0.2 && !P.over) { const want = Math.atan2(mx, mz); let d = angDiff(P.yaw, want); const back = Math.abs(d) > 2.05 && P.spd < 2;
+    if (ml > 0.2) { const want = Math.atan2(mx, mz); let d = angDiff(P.yaw, want); const back = Math.abs(d) > 2.05 && P.spd < 2;
       if (back) d = angDiff(P.yaw, want + Math.PI);
       P.yaw += clamp(d, -LEG_TURN * P.act * dt, LEG_TURN * P.act * dt);
       const al = Math.max(0, Math.cos(d)); thr = (back ? -MAXB : MAXF) * ml * al * al }
@@ -100,7 +100,7 @@ export function stepPlayer(dt, inp) {
   if (al > 0.1) { dirX /= al; dirZ /= al } else { dirX = Math.sin(P.aim); dirZ = Math.cos(P.aim) }
   const lock = (inp.firing || inp.assist) ? aimAssist(P.x, P.z, dirX, dirZ, TOUCH ? 0.42 : 0.2, LASER_RANGE + 5) : null; P.lock = lock;
   if (lock && TOUCH) { const dx = lock.x - P.x, dz = lock.z - P.z, d = Math.hypot(dx, dz); dirX = dx / d; dirZ = dz / d }
-  const aiming = (al > 0.1 || inp.firing || !!lock) && !P.over;
+  const aiming = al > 0.1 || inp.firing || !!lock;
   const tw = aiming ? Math.atan2(dirX, dirZ) : P.yaw;
   P.aim += clamp(angDiff(P.aim, tw), -TWIST * P.act * dt * (aiming ? 1 : 0.5), TWIST * P.act * dt * (aiming ? 1 : 0.5));
   let twist = angDiff(P.yaw, P.aim);
@@ -112,77 +112,166 @@ export function stepPlayer(dt, inp) {
   if (inp.aimPt && !TOUCH) { P.aimX = inp.aimPt[0]; P.aimZ = inp.aimPt[1] } else { P.aimX = P.x + dirX * 40; P.aimZ = P.z + dirZ * 40 }
   if (lock) { P.aimX = lock.x; P.aimZ = lock.z }
   // ---- lasers: twin pulse beams, alternating arms; heat builds and vents ----
-  // shared heat: lasers, missiles and jump jets all add to it; standing still vents faster; at 100 % the mech shuts down
-  P.laserT -= dt; P.heat = Math.max(0, P.heat - dt * (P.over ? 0.24 : (spd < 1 ? 0.34 : 0.22) * P.cool));
-  if (P.over) { P.shutT -= dt; if (P.shutT <= 0) { P.over = false; snd('poweron', { vol: 0.6, x: P.x, z: P.z }); if (U.onMsg) U.onMsg('Systems Online', '') } }
-  if (inp.firing && !P.over && P.laserT <= 0) { P.laserT = 0.085; P.arm ^= 1; fireLaser(P.arm ? 1 : -1); addHeat(0.05) }
+  // ---- main guns (Void Ace bolts): alternating arm cannons, aimed at the target's lead point ----
+  P.laserT -= dt; const gw = GUNS[P.gun];
+  if (inp.firing && P.laserT <= 0) { P.laserT = gw.rof; P.arm ^= 1; fireGun(P.arm ? 1 : -1, inp) }
+  // ---- missile lock: keep a target under the reticle to lock it ----
+  if (P.lock && P.lock === P.lockE) { const was = P.lockT; P.lockT = Math.min(1.5, P.lockT + dt * 2.4); if (was < 1 && P.lockT >= 1) snd('lock', { vol: 0.45, gap: 0.2, dur: 0.5 }) }
+  else if ((P.lockGr -= dt) <= 0 || !P.lockE || !P.lockE.alive) { P.lockT = 0; P.lockE = P.lock }
+  if (P.lock) P.lockGr = 0.6;
+  if (P.lockE && P.lockE.alive && P.lockT > 0) ring(P.lockE.x, P.lockE.z, P.lockE.r + 3 + (P.lockT < 1 ? (1 - P.lockT) * 6 : 0), 1, LOCKC[P.lockT >= 1 ? 1 : 0]);
+  stepTurret(dt); stepCrates(dt);
   P.mslCd = Math.max(0, P.mslCd - dt); P.strCd = Math.max(0, P.strCd - dt); P.jmpCd = Math.max(0, P.jmpCd - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   if (inp.missile) fireMissiles(); if (inp.strike) callStrike(); if (inp.jump) jumpJets(mx, mz);
   inp.missile = inp.strike = inp.jump = false;
 }
-export function addHeat(h) { if (P.over) return; P.heat += h; if (P.heat >= 1) { P.heat = 1; P.over = true; P.shutT = 3; P.spd *= 0.3; snd('servo', { vol: 0.8, x: P.x, z: P.z, rate: 0.7 }); kickTorso(P.W, 0.12); if (U.onMsg) U.onMsg('Overheat', 'Shutdown · Rebooting'); } }
-function fireLaser(side) {
-  const [ox, oy, oz] = mount(side, 7.4, 4.2, 5.4); kickTorso(P.W, 0.008);
-  let t = P.lock; if (t && Math.abs(angDiff(P.aim, Math.atan2(t.x - P.x, t.z - P.z))) > 0.45) t = null; let tx, ty, tz;
-  if (t) { tx = t.x + rnd(-.6, .6); ty = t.fly ? t.fly + 1 : t.hh * 0.55; tz = t.z + rnd(-.6, .6) } else { tx = ox + Math.sin(P.aim) * LASER_RANGE; ty = 3; tz = oz + Math.cos(P.aim) * LASER_RANGE }
-  let dx = tx - ox, dy = ty - oy, dz = tz - oz; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
-  let end = Math.min(LASER_RANGE, L + (t ? 0 : 0)), hitE = null, hitB = null;
-  if (dy < 0) { const tg = -oy / dy; if (tg < end) end = tg }
-  for (const e of U.list) { if (!e.alive) continue; const ex = e.x - ox, ez = e.z - oz, tt = ex * dx + ez * dz; if (tt < 0 || tt > end + e.r) continue;
-    const cx = ox + dx * tt, cz = oz + dz * tt, cy = oy + dy * tt, base = e.fly || 0; if (Math.hypot(e.x - cx, e.z - cz) < e.r + 0.6 && cy > base - 2 && cy < base + e.hh + 2) { end = Math.max(0, tt - e.r * 0.5); hitE = e } }
-  const rc = rayCity(ox, oy, oz, dx, dy, dz, end); if (rc) { end = rc.t; hitB = rc.b; hitE = null }
-  const bx = ox + dx * end, by = oy + dy * end, bz = oz + dz * end;
-  beam(ox, oy, oz, bx, by, bz); muzzle(ox, oy, oz);
-  snd(P.arm ? 'laser' : 'laser2', { vol: 0.32, rate: 1.15, det: 0.1, gap: 0.04, x: P.x, z: P.z });
-  beamHit(bx, by, bz, undefined, hitB ? 1 : 0);
-  if (hitE) damage(hitE, 11 * P.lzr, bx, by, bz);
-  else if (hitB) hurtBuilding(hitB, 3, true, bx, by, bz);
-  else if (Math.random() < 0.15) FX.scorch.add(bx, bz, rnd(1.2, 2.2));
+export function addHeat() {}
+// ================= weapons, after Void Ace =================
+// Guns fire fast glowing bolts from alternating arm cannons. With a target under the reticle they go to its
+// lead point, and about one in five streaks just past it at range, the way a real firefight looks.
+// Each weapon has Mk I, II and III; crates dropped by heavy enemies bring new weapons or the next Mk.
+export const GUNS = {
+  pulse: { n: 'Pulse Laser', d: 'Balanced twin lasers', rof: 0.11, dmg: 12, v: 230, col: [1.6, 0.75, 0.3], w: 0.9, len: 7, snd: 'laser', rate: 1.1, vol: 0.3 },
+  rapid: { n: 'Rapid Blaster', d: 'A stream of fast green bolts', rof: 0.055, dmg: 6.5, v: 260, col: [0.5, 1.6, 0.6], w: 0.6, len: 5, snd: 'laser2', rate: 1.4, vol: 0.22 },
+  ion: { n: 'Ion Cannon', d: 'Jams machines: hits stall them', rof: 0.16, dmg: 13, v: 220, col: [0.5, 0.7, 1.9], w: 1.1, len: 7, snd: 'plasma', rate: 1.2, vol: 0.3, ion: 1 },
+  mass: { n: 'Mass Driver', d: 'Heavy slugs that knock targets back', rof: 0.42, dmg: 62, v: 190, col: [1.7, 1.15, 0.5], w: 1.9, len: 9, snd: 'cannon', rate: 1.05, vol: 0.4, knock: 1 } };
+export const LAUNCH = {
+  salvo: { n: 'Missile Rack', d: '14 rockets, home on your lock', cd: 6.5 },
+  swarm: { n: 'Swarm Pod', d: '24 mini rockets fan out and chase', cd: 7.5 },
+  torp: { n: 'Torpedo', d: 'One huge rocket, levels a block', cd: 9 } };
+export const TURRETS = {
+  auto: { n: 'Auto-Turret', d: 'Shoulder gun fires at the nearest enemy' },
+  pd: { n: 'Point Defense', d: 'Shoots down rockets and shells' } };
+const MK = ['Mk I', 'Mk II', 'Mk III'], MK_MUL = [1, 1.3, 1.65];
+export const wmk = k => MK_MUL[(P.own[k] || 1) - 1];
+export const wname = k => (GUNS[k] || LAUNCH[k] || TURRETS[k]).n + ' ' + MK[(P.own[k] || 1) - 1];
+const LOCKC = [new THREE.Color(0.35, 0.8, 1), new THREE.Color(1, 0.3, 0.2)];
+function lead(t, x, y, z, v) { const d = Math.hypot(t.x - x, t.z - z), tof = d / v; return [t.x + t.vx * tof, (t.fly || 0) + t.hh * 0.55, t.z + t.vz * tof, d] }
+function fireGun(side, inp) {
+  const g = GUNS[P.gun], [ox, oy, oz] = mount(side, 7.4, 4.2, 5.4); kickTorso(P.W, g.knock ? 0.03 : 0.008);
+  let t = P.lock; if (t && Math.abs(angDiff(P.aim, Math.atan2(t.x - P.x, t.z - P.z))) > 0.5) t = null;
+  let tx, ty, tz;
+  if (t) { let d; [tx, ty, tz, d] = lead(t, ox, oy, oz, g.v);
+    if (!t.k.big && Math.random() < 0.2 * clamp(d / 60, 0.3, 1)) { const sd = Math.random() < 0.5 ? -1 : 1; tx += Math.cos(P.aim) * sd * (t.r * 2 + 2); tz -= Math.sin(P.aim) * sd * (t.r * 2 + 2) } }
+  else if (inp.aimPt && !TOUCH && Math.abs(angDiff(P.aim, Math.atan2(inp.aimPt[0] - P.x, inp.aimPt[1] - P.z))) < 0.5) { tx = inp.aimPt[0]; ty = 1.5; tz = inp.aimPt[1] }
+  else { tx = ox + Math.sin(P.aim) * 80; ty = 3; tz = oz + Math.cos(P.aim) * 80 }
+  let dx = tx - ox, dy = ty - oy, dz = tz - oz; const L = Math.hypot(dx, dy, dz) || 1; dx /= L; dy /= L; dz /= L;
+  U.bolts.push({ x: ox, y: oy, z: oz, dx, dy, dz, v: g.v, life: 88 / g.v, dmg: g.dmg * wmk(P.gun) * P.lzr, g });
+  muzzle(ox, oy, oz, g.col.map(c => Math.min(1, c * 0.7)), g.knock ? 1.4 : 0.9); muzzleLight(ox, oy - 1.6, oz);
+  snd(g.snd, { vol: g.vol, rate: g.rate, det: 0.08, gap: 0.035, x: P.x, z: P.z }); if (g.knock) shake(0.08);
 }
+function stepBolts(dt) {
+  const A = U.bolts;
+  for (let i = A.length - 1; i >= 0; i--) { const b = A[i]; b.life -= dt; const st = b.v * dt, g = b.g;
+    let end = st, hitE = null, hitB = null, ground = false;
+    if (b.dy < 0 && b.y + b.dy * st < 0) { end = -b.y / b.dy; ground = true }
+    for (const e of U.list) { if (!e.alive) continue; const ex = e.x - b.x, ez = e.z - b.z, tt = ex * b.dx + ez * b.dz; if (tt < -e.r || tt > end + e.r) continue;
+      const cx = b.x + b.dx * tt, cz = b.z + b.dz * tt, cy = b.y + b.dy * tt, base = e.fly || 0;
+      if (Math.hypot(e.x - cx, e.z - cz) < e.r + 0.8 && cy > base - 1.5 && cy < base + e.hh + 1.5) { end = Math.max(0, tt); hitE = e; ground = false } }
+    const rc = rayCity(b.x, b.y, b.z, b.dx, b.dy, b.dz, end); if (rc) { end = rc.t; hitB = rc.b; hitE = null; ground = false }
+    const nx = b.x + b.dx * end, ny = b.y + b.dy * end, nz = b.z + b.dz * end, tl = Math.min(g.len, (b.life + dt) * b.v > 0 ? g.len : 0);
+    FX.lines.add({ A: [nx - b.dx * tl, ny - b.dy * tl, nz - b.dz * tl], B: [nx, ny, nz], life: 0.03, w: g.w, c: g.col });
+    FX.glow.add({ x: nx, y: ny, z: nz, life: 0.03, s0: g.w * 2.2, s1: g.w * 2, c: g.col.map(c => Math.min(1, c * 0.6)), a0: 0.8, a1: 0 });
+    if (hitE || hitB || ground) { A[i] = A[A.length - 1]; A.pop();
+      beamHit(nx, ny, nz, g.col.map(c => Math.min(1, c * 0.65)), hitB ? 1 : 0);
+      if (hitE) { damage(hitE, b.dmg * (g.ion && hitE.k.big ? 1.5 : 1), nx, ny, nz);
+        if (g.ion) { hitE.stun = Math.max(hitE.stun || 0, 0.6); sparks(nx, ny, nz, 6, [0.5, 0.7, 1], 10, 0.5) }
+        if (g.knock && hitE.alive && !hitE.fly) { const k = hitE.k.big ? 1.5 : 5; hitE.kx += b.dx * k * 2.5; hitE.kz += b.dz * k * 2.5 } }
+      else if (hitB) hurtBuilding(hitB, g.knock ? 26 : 3, true, nx, ny, nz);
+      else if (Math.random() < (g.knock ? 0.8 : 0.12)) FX.scorch.add(nx, nz, g.knock ? 2.4 : rnd(1, 1.8));
+      if (g.knock) { explosion(nx, ny, nz, 0.35, { loud: false, debris: false, quiet: true }); blast(nx, ny, nz, 0, 3, b.dmg * 0.3, true, 0) }
+      continue }
+    b.x = nx; b.y = ny; b.z = nz; if (b.life <= 0) { A[i] = A[A.length - 1]; A.pop() } }
+}
+// ---- turret slot: a shoulder gun with a mind of its own ----
+let turT = 0;
+function stepTurret(dt) {
+  if (!P.tur || !P.alive || (turT -= dt) > 0) return;
+  const [x, y, z] = mount(-1, 12.6, -1.2, 2.2);
+  if (P.tur === 'auto') { let best = null, bd = 62; for (const e of U.list) { if (!e.alive) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e } }
+    if (!best) { turT = 0.25; return } turT = 0.38 / (1 + (P.own.auto - 1) * 0.25);
+    const [tx, ty, tz] = lead(best, x, y, z, 240); let dx = tx - x, dy = ty - y, dz = tz - z; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
+    U.bolts.push({ x, y, z, dx, dy, dz, v: 240, life: 70 / 240, dmg: 7 * wmk('auto'), g: TURG }); muzzle(x, y, z, [1, 0.8, 0.4], 0.6); snd('laser', { vol: 0.16, rate: 1.5, gap: 0.05, x, z }) }
+  else if (P.tur === 'pd') { turT = 0.2; const r = 34 + 8 * P.own.pd;
+    const k = U.missiles.find(m => !m.mine && Math.hypot(m.x - P.x, m.z - P.z) < r) || U.shots.find(s => s.type !== 'bolt' && Math.hypot(s.x - P.x, s.z - P.z) < r * 0.8);
+    if (k) { turT = 0.55 / (1 + (P.own.pd - 1) * 0.25); FX.lines.add({ A: [x, y, z], B: [k.x, k.y, k.z], life: 0.06, w: 0.5, c: [1.2, 1, 0.5] }); explosion(k.x, k.y, k.z, 0.45, { loud: false, debris: false, quiet: true }); snd('laser', { vol: 0.2, rate: 1.7, gap: 0.05, x, z });
+      if (U.missiles.includes(k)) U.missiles.splice(U.missiles.indexOf(k), 1); else U.shots.splice(U.shots.indexOf(k), 1) } }
+}
+const TURG = { col: [1.5, 1.1, 0.5], w: 0.55, len: 4 };
+// ---- weapon crates: dropped by heavies, gunships, elites and the boss; walk over one to take it ----
+const crateGeo = new THREE.BoxGeometry(2.6, 2.6, 2.6), crateMat = new THREE.MeshStandardMaterial({ color: 0x2a3138, emissive: 0xff8a1f, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.5 });
+function rollWeapon() {
+  const all = [...Object.keys(GUNS), ...Object.keys(LAUNCH), ...Object.keys(TURRETS)];
+  const up = all.filter(k => P.own[k] && P.own[k] < 3), fresh = all.filter(k => !P.own[k]);
+  if (up.length && (Math.random() < 0.4 || !fresh.length)) return { k: up[(Math.random() * up.length) | 0], up: true };
+  return fresh.length ? { k: fresh[(Math.random() * fresh.length) | 0] } : null;
+}
+export function dropCrate(x, z) { const m = new THREE.Mesh(crateGeo, crateMat); m.position.set(x, 2, z); m.castShadow = true; S.add(m); U.crates.push({ m, x, z, life: 30 }); snd('click', { vol: 0.4, x, z }) }
+function stepCrates(dt) {
+  for (let i = U.crates.length - 1; i >= 0; i--) { const c = U.crates[i]; c.life -= dt; c.m.rotation.y += dt * 1.6; c.m.position.y = 2 + Math.sin(c.life * 3) * 0.5;
+    if (c.life < 5) c.m.visible = (c.life * 6 | 0) % 2 === 0;
+    ring(c.x, c.z, 4.5, 1, CRATEC);
+    if (P.alive && Math.hypot(P.x - c.x, P.z - c.z) < P.r + 3.5) { take(); S.remove(c.m); U.crates.splice(i, 1) }
+    else if (c.life <= 0) { S.remove(c.m); U.crates.splice(i, 1) } }
+}
+const CRATEC = new THREE.Color(1, 0.55, 0.12);
+function take() {
+  const r = rollWeapon(); if (!r) { U.score += 2500; if (U.onMsg) U.onMsg('+2,500', 'Spare Parts Sold'); return }
+  P.own[r.k] = (P.own[r.k] || 0) + 1; const slot = GUNS[r.k] ? 'gun' : LAUNCH[r.k] ? 'lnc' : 'tur';
+  if (!r.up) P[slot] = r.k; // a new weapon is fitted at once
+  snd('poweron', { vol: 0.55 }); snd('v_target', { vol: 0.4, delay: 0.3 });
+  if (U.onMsg) U.onMsg(wname(r.k), r.up ? 'Weapon Upgraded' : 'New Weapon Fitted · ' + (GUNS[r.k] || LAUNCH[r.k] || TURRETS[r.k]).d);
+  if (U.onLoadout) U.onLoadout();
+}
+export function clearCrates() { for (const c of U.crates) S.remove(c.m); U.crates.length = 0 }
 // ---- missile salvo: 14 rockets ripple out of the shoulder pods, climb, then home on up to six locks ----
 function fireMissiles() {
-  if (P.mslCd > 0 || !P.alive || P.over) return; P.mslCd = P.mslMax; addHeat(0.26);
-  const tg = [], cand = U.list.filter(e => e.alive).map(e => ({ e, d: Math.hypot(e.x - P.aimX, e.z - P.aimZ) })).filter(o => o.d < 45 && Math.hypot(o.e.x - P.x, o.e.z - P.z) < 110).sort((a, b) => a.d - b.d);
-  for (const o of cand.slice(0, 6)) tg.push(o.e);
-  snd('lock', { vol: 0.5, gap: 0.2, dur: 0.6 });
-  const n = 14 + P.extraMsl;
-  for (let i = 0; i < n; i++) later(i * 0.045, () => {
-    if (!P.alive) return; const side = i & 1 ? 1 : -1; const [x, y, z] = mount(side, 12.4, -0.4, 3.4); kickTorso(P.W, 0.012);
-    const t = tg.length ? tg[i % tg.length] : null;
-    const a = P.aim + rnd(-0.9, 0.9);
-    U.missiles.push({ x, y, z, vx: Math.sin(a) * 8, vy: rnd(18, 26), vz: Math.cos(a) * 8, t, gx: P.aimX + rnd(-7, 7), gz: P.aimZ + rnd(-7, 7), age: 0, sp: 26, mine: true });
-    muzzle(x, y, z, [1, 0.7, 0.35], 0.8);
-    if (i % 2 === 0) snd(i % 4 ? 'whoosh' : 'rpg', { vol: i % 4 ? 0.35 : 0.42, rate: rnd(1.1, 1.35), gap: 0.03, x, z, dur: i % 4 ? 0.9 : 0.35 });
+  if (P.mslCd > 0 || !P.alive) return; const L = LAUNCH[P.lnc]; P.mslCd = P.mslMax = L.cd * P.reload;
+  const locked = P.lockE && P.lockE.alive && P.lockT >= 1 ? P.lockE : null, mk = wmk(P.lnc);
+  const near = (n, r) => U.list.filter(e => e.alive).map(e => ({ e, d: Math.hypot(e.x - P.aimX, e.z - P.aimZ) })).filter(o => o.d < r && Math.hypot(o.e.x - P.x, o.e.z - P.z) < 120).sort((a, b) => a.d - b.d).slice(0, n).map(o => o.e);
+  snd('lock', { vol: 0.5, gap: 0.2, dur: 0.6 }); shake(0.12);
+  if (P.lnc === 'torp') {
+    const [x, y, z] = mount(1, 12.4, -0.4, 3.4); kickTorso(P.W, 0.06);
+    U.missiles.push({ x, y, z, vx: Math.sin(P.aim) * 6, vy: 14, vz: Math.cos(P.aim) * 6, t: locked, gx: P.aimX, gz: P.aimZ, age: 0, sp: 14, top: 34, mine: true, torp: true, dmg: 520 * mk });
+    muzzle(x, y, z, [1, 0.7, 0.35], 1.6); snd('rpg', { vol: 0.6, rate: 0.7, x, z }); snd('whoosh', { vol: 0.5, rate: 0.6, x, z, dur: 1.4 }); P.lockT = 0; return }
+  const swarm = P.lnc === 'swarm', n = (swarm ? 24 : 14) + P.extraMsl, tg = locked ? [locked, ...near(swarm ? 7 : 5, 40).filter(e => e !== locked)] : near(swarm ? 8 : 6, 45);
+  for (let i = 0; i < n; i++) later(i * (swarm ? 0.03 : 0.045), () => {
+    if (!P.alive) return; const side = i & 1 ? 1 : -1; const [x, y, z] = mount(side, 12.4, -0.4, 3.4); kickTorso(P.W, 0.01);
+    const t = tg.length ? (locked && i % 3 !== 2 ? locked : tg[i % tg.length]) : null, a = P.aim + rnd(swarm ? -1.6 : -0.9, swarm ? 1.6 : 0.9);
+    U.missiles.push({ x, y, z, vx: Math.sin(a) * (swarm ? 14 : 8), vy: rnd(14, 24), vz: Math.cos(a) * (swarm ? 14 : 8), t, gx: P.aimX + rnd(-7, 7), gz: P.aimZ + rnd(-7, 7), age: 0, sp: swarm ? 30 : 26, mine: true, mini: swarm, dmg: (swarm ? 30 : 58) * mk });
+    muzzle(x, y, z, [1, 0.7, 0.35], swarm ? 0.5 : 0.8);
+    if (i % 2 === 0) snd(i % 4 ? 'whoosh' : 'rpg', { vol: i % 4 ? 0.3 : 0.38, rate: rnd(1.1, 1.4) * (swarm ? 1.15 : 1), gap: 0.03, x, z, dur: i % 4 ? 0.9 : 0.35 });
   });
-  shake(0.12);
+  P.lockT = 0;
 }
 function stepMissiles(dt) {
   const M = U.missiles;
   for (let i = M.length - 1; i >= 0; i--) { const m = M[i]; m.age += dt;
     let tx, ty, tz; if (m.t && m.t.alive) { tx = m.t.x; ty = (m.t.fly || 0) + m.t.hh * 0.5; tz = m.t.z } else { tx = m.gx; ty = 0; tz = m.gz }
-    const steer = m.age < 0.35 ? 0 : Math.min(1, (m.age - 0.35) * 2.2); m.sp = Math.min(m.mine ? 78 : 52, m.sp + dt * 60);
+    const steer = m.age < (m.torp ? 0.6 : 0.35) ? 0 : Math.min(1, (m.age - (m.torp ? 0.6 : 0.35)) * (m.torp ? 1.2 : 2.2)); m.sp = Math.min(m.top || (m.mine ? 78 : 52), m.sp + dt * (m.torp ? 25 : 60));
     let dx = tx - m.x, dy = ty - m.y, dz = tz - m.z; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d;
     const k = 1 - Math.exp(-dt * 7 * steer);
     m.vx += (dx * m.sp - m.vx) * k; m.vy += (dy * m.sp - m.vy) * k - (steer < 1 ? dt * 6 : 0); m.vz += (dz * m.sp - m.vz) * k;
     m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
-    trail(m.x, m.y, m.z, m.mine ? 0.8 : 1, m.mine ? [1, 0.7, 0.35] : [1, 0.35, 0.25]);
-    let boom = m.y < 0.4 || m.age > 4.5 || d < 1.8;
+    trail(m.x, m.y, m.z, m.torp ? 2.2 : m.mini ? 0.5 : m.mine ? 0.8 : 1, m.mine ? [1, 0.7, 0.35] : [1, 0.35, 0.25]);
+    let boom = m.y < 0.4 || m.age > (m.torp ? 8 : 4.5) || d < (m.torp ? 3 : 1.8);
     const bh = inBuilding(m.x, m.y, m.z); if (bh) boom = true;
     if (!m.mine && Math.hypot(m.x - P.x, m.z - P.z) < P.r + 1 && m.y < 14 + P.lift) boom = true;
     if (m.mine) for (const e of U.list) if (e.alive && Math.hypot(e.x - m.x, e.z - m.z) < e.r + 1 && Math.abs(m.y - ((e.fly || 0) + e.hh * 0.5)) < e.hh * 0.6 + 1.5) boom = true;
-    if (boom) { M[i] = M[M.length - 1]; M.pop(); blast(m.x, Math.max(0, m.y), m.z, m.mine ? 0.85 : 0.9, m.mine ? 7 : 6, m.mine ? 58 : m.dmg, m.mine, m.mine ? (bh ? 95 : 30) : (bh ? 32 : 10)) }
+    if (boom) { M[i] = M[M.length - 1]; M.pop(); if (m.torp) { blast(m.x, Math.max(0, m.y), m.z, 2.6, 17, m.dmg, true, 520); shake(0.6); hitStop(0.06); snd('nuke', { vol: 0.5, x: m.x, z: m.z, dur: 2.5 }); FX.scorch.add(m.x, m.z, 14) }
+      else blast(m.x, Math.max(0, m.y), m.z, m.mini ? 0.55 : m.mine ? 0.85 : 0.9, m.mini ? 5 : m.mine ? 7 : 6, m.dmg, m.mine, m.mine ? (bh ? (m.mini ? 40 : 95) : (m.mini ? 12 : 30)) : (bh ? 32 : 10)) }
   }
 }
 // an explosion that hurts: enemies, you, and the city around it
 export function blast(x, y, z, size, r, dmg, mine, cityDmg = 0) {
-  explosion(x, y, z, size);
+  if (size) explosion(x, y, z, size);
   if (mine) { for (const e of U.list) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z, ((e.fly || 0) + e.hh * 0.5 - y) * 0.6); if (d < r + e.r) damage(e, dmg * (1 - 0.5 * d / (r + e.r)), x, y, z, true) } }
   else { const d = Math.hypot(P.x - x, P.z - z, (P.lift + 5 - y) * 0.5); if (d < r + P.r) hurtPlayer(dmg * (1 - 0.5 * d / (r + P.r)), x, z) }
   if (cityDmg) splashCity(x, y, z, r * 0.8, cityDmg, mine);
 }
 // ---- artillery: a ring marks the spot, then ten heavy shells walk across it ----
 function callStrike() {
-  if (P.strCd > 0 || !P.alive || P.over) return; P.strCd = P.strMax;
+  if (P.strCd > 0 || !P.alive) return; P.strCd = P.strMax;
   const x = P.aimX, z = P.aimZ, s = { x, z, t: 0, n: 0 }; U.strikes.push(s);
   snd('artillery', { vol: 0.55, rate: 0.9 }); snd('v_target', { vol: 0.55, delay: 0.2 });
 }
@@ -197,7 +286,7 @@ function stepStrikes(dt) {
 }
 // ---- jump jets: a leap of up to 30 m and a shockwave on landing ----
 function jumpJets(mx, mz) {
-  if (P.jmpCd > 0 || P.jump || !P.alive || P.over) return; P.jmpCd = P.jmpMax; addHeat(0.2);
+  if (P.jmpCd > 0 || P.jump || !P.alive) return; P.jmpCd = P.jmpMax;
   let dx = mx, dz = mz; if (Math.hypot(dx, dz) < 0.2) { dx = Math.sin(P.aim); dz = Math.cos(P.aim) } const l = Math.hypot(dx, dz); dx /= l; dz /= l;
   // find a landing spot outside buildings, shortening the leap until one is clear
   let x1 = P.x, z1 = P.z; for (let d = 30; d >= 6; d -= 3) { const x = clamp(P.x + dx * d, -ARENA, ARENA), z = clamp(P.z + dz * d, -ARENA, ARENA); const q = { x, z }; pushOut(q, P.r); if (Math.hypot(q.x - x, q.z - z) < 0.1) { x1 = x; z1 = z; break } }
@@ -238,6 +327,7 @@ export function damage(e, d, x, y, z, splash) {
 function kill(e) {
   e.alive = false; e.deadT = 0; U.kills++; U.score += e.k.score;
   if (U.onKill) U.onKill(e);
+  if (['heavy', 'elite', 'boss', 'gunship', 'dropship'].includes(e.kind) ? Math.random() < (e.kind === 'boss' ? 1 : 0.55) : Math.random() < 0.05) later(0.6, () => dropCrate(clamp(e.x, -ARENA + 6, ARENA - 6), clamp(e.z, -ARENA + 6, ARENA - 6)));
   const y = (e.fly || 0) + e.hh * 0.4;
   explosion(e.x, y, e.z, e.k.boom, { debris: true }); if (e.k.big) { later(0.25, () => explosion(e.x + rnd(-3, 3), y + 2, e.z + rnd(-3, 3), e.k.boom * 0.8)); snd('carboom', { vol: 0.8, x: e.x, z: e.z }) }
   if (e.k.boom >= 1.4) hitStop(0.06);
@@ -266,6 +356,7 @@ export function stepEnemies(dt) {
       else e.g.position.y = -Math.max(0, e.deadT - 2) * 1.5;
       if (e.deadT < 4 && Math.random() < dt * 8) FX.fire.add({ x: e.x + rnd(-1, 1), y: (e.fly || 0) + e.hh * 0.4, z: e.z + rnd(-1, 1), vy: 3, life: 0.6, s0: 2, s1: 3, c: [1, 0.6, 0.3], a0: 0.9, a1: 0 });
       if (e.deadT > 5.5) { S.remove(e.g); U.list.splice(i, 1) } continue }
+    if (e.stun > 0) { e.stun -= dt; e.vx *= 0.8; e.vz *= 0.8; if (Math.random() < dt * 10) sparks(e.x + rnd(-2, 2), (e.fly || 0) + e.hh * rnd(0.3, 0.9), e.z + rnd(-2, 2), 3, [0.5, 0.7, 1], 8, 0.4); e.g.position.set(e.x, e.fly, e.z); continue }
     e.cd -= dt; e.aggro -= dt;
     const pd = Math.hypot(P.x - e.x, P.z - e.z);
     // target: you when close or after you hit it, otherwise a building in its ward
@@ -374,6 +465,6 @@ function stepDropship(e, dt) {
   if (e.leave && (Math.abs(e.x) > ARENA + 60 || Math.abs(e.z) > ARENA + 60)) { e.alive = false; e.deadT = 99 }
   for (const s of [-1, 1]) { const c = Math.cos(e.yaw), sn = Math.sin(e.yaw); if (Math.random() < 0.6) FX.glow.add({ x: e.x + c * s * 6, y: e.fly - 1, z: e.z - sn * s * 6, life: 0.06, s0: 3, s1: 2, c: [0.6, 0.8, 1], a0: 0.7, a1: 0 }) }
 }
-export function stepUnits(dt, inp) { stepPlayer(dt, inp); stepEnemies(dt); stepMissiles(dt); stepShots(dt); stepStrikes(dt) }
-export function clearUnits() { for (const e of U.list) S.remove(e.g); U.list.length = 0; U.shots.length = 0; U.missiles.length = 0; U.strikes.length = 0; U.kills = 0; U.score = 0 }
+export function stepUnits(dt, inp) { stepPlayer(dt, inp); stepEnemies(dt); stepMissiles(dt); stepBolts(dt); stepShots(dt); stepStrikes(dt) }
+export function clearUnits() { for (const e of U.list) S.remove(e.g); U.list.length = 0; U.shots.length = 0; U.missiles.length = 0; U.strikes.length = 0; U.bolts.length = 0; clearCrates(); U.kills = 0; U.score = 0 }
 export { KIND };

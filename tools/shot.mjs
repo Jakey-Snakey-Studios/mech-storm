@@ -20,23 +20,37 @@ try {
   await page.waitForFunction(() => window.MS && MS.G.state !== 'load', null, { timeout: 40000 });
   await page.screenshot({ path: out + '/0-title.jpg', quality: 80 });
   if (scen === 'title') throw 0;
+  if (scen === 'weapons') {
+    await page.evaluate(() => { MS.start(); MS.P.god = true; MS.G.breakT = 0.5 });
+    await page.waitForTimeout(4000);
+    // walk onto a crate
+    await page.evaluate(() => { MS.UN.dropCrate(MS.P.x + 14, MS.P.z) }); await page.waitForTimeout(400);
+    await page.screenshot({ path: out + '/w-crate.jpg', quality: 80 });
+    await page.evaluate(() => { MS.UN.dropCrate(MS.P.x + 3, MS.P.z) }); await page.waitForTimeout(1500); await page.screenshot({ path: out + '/w-took.jpg', quality: 80 });
+    console.log('crate', JSON.stringify(await page.evaluate(() => ({ own: MS.P.own, gun: MS.P.gun, lnc: MS.P.lnc, tur: MS.P.tur, crates: MS.U.crates.length, ld: document.getElementById('lout').textContent }))));
+    console.log('hud', await page.evaluate(() => { const r = id => { const e = document.querySelector(id); if (!e) return 'none'; const b = e.getBoundingClientRect(); return [b.top | 0, b.height | 0, e.parentNode.id] }; const l = document.getElementById('lout').getBoundingClientRect(); const top = document.elementFromPoint(l.left + 20, l.top + l.height / 2); return JSON.stringify({ lout: r('#lout'), row: r('#mech .row'), mech: r('#mech'), top: top && (top.id || top.className || top.tagName) }) }));
+    const runs = [['pulse', 'salvo', null], ['rapid', 'swarm', 'auto'], ['ion', 'torp', 'pd'], ['mass', 'salvo', 'auto']];
+    for (const [g, l, t] of runs) {
+      await page.evaluate(([g, l, t]) => { Object.assign(MS.P, { gun: g, lnc: l, tur: t, mslCd: 0 }); MS.U.onLoadout(); MS.P.own[g] = 3 }, [g, l, t]);
+      // face the nearest enemy and fire everything
+      const k0 = await page.evaluate(() => MS.U.kills);
+      for (let i = 0; i < 12; i++) { await page.evaluate(i => { const e = MS.U.list.filter(e => e.alive).sort((a, b) => Math.hypot(a.x - MS.P.x, a.z - MS.P.z) - Math.hypot(b.x - MS.P.x, b.z - MS.P.z))[0]; const dx = e ? e.x - MS.P.x : 0, dz = e ? e.z - MS.P.z : -1, L = Math.hypot(dx, dz) || 1;
+          window.__drive = { mx: e && L > 30 ? dx / L : 0, mz: e && L > 30 ? dz / L : 0, ax: dx / L, az: dz / L, firing: true, assist: true, missile: i === 6 } }, i); await page.waitForTimeout(250);
+        if (i === 9) await page.screenshot({ path: out + '/w-' + g + '.jpg', quality: 80 }) }
+      console.log(g, l, t, JSON.stringify(await page.evaluate(k0 => ({ kills: MS.U.kills - k0, bolts: MS.U.bolts.length, lockT: +MS.P.lockT.toFixed(2), fps: Math.round(MS.STATS.fps || 0) }), k0)));
+    }
+    console.log('errors', errs.length ? errs.slice(0, 5).join(' | ') : 'none'); throw 0 }
   if (scen === 'flow') {
     await page.evaluate(() => { MS.start(); MS.P.god = true });
     const t0 = Date.now(); let contact = null;
     for (let i = 0; i < 40 && contact === null; i++) { await page.waitForTimeout(500); if (await page.evaluate(() => MS.U.list.some(e => e.alive && Math.hypot(e.x - MS.P.x, e.z - MS.P.z) < 60))) contact = (Date.now() - t0) / 1000 }
     console.log('first contact after', contact, 's (includes the 2.5 s deploy countdown)');
-    // overheat: hold the lasers
-    await page.evaluate(() => { window.__drive = { mx: 0, mz: 0, ax: 0, az: -1, firing: true, assist: true } });
-    await page.waitForTimeout(3500); console.log('after 3.5 s of lasers', JSON.stringify(await page.evaluate(() => ({ heat: +MS.P.heat.toFixed(2), over: MS.P.over, shutT: +MS.P.shutT.toFixed(1) }))));
-    await page.screenshot({ path: out + '/f-overheat.jpg', quality: 80 });
-    await page.evaluate(() => { window.__drive = { mx: 0, mz: 0, ax: 0, az: 0, firing: false, assist: false } });
-    await page.waitForTimeout(3500); console.log('3.5 s later', JSON.stringify(await page.evaluate(() => ({ heat: +MS.P.heat.toFixed(2), over: MS.P.over }))));
     // clear the wave and take an upgrade
     await page.evaluate(() => { MS.G.queue.length = 0; MS.kill() });
     await page.waitForTimeout(4200); await page.screenshot({ path: out + '/f-upgrade.jpg', quality: 80 });
-    const before = await page.evaluate(() => ({ max: MS.P.max, msl: MS.P.extraMsl, cool: MS.P.cool, act: MS.P.act }));
+    const before = await page.evaluate(() => ({ max: MS.P.max, msl: MS.P.extraMsl, reload: MS.P.reload, act: MS.P.act }));
     await page.click('#upg .uc[data-i="1"]'); await page.waitForTimeout(300);
-    console.log('upgrade', JSON.stringify(before), '->', JSON.stringify(await page.evaluate(() => ({ max: MS.P.max, msl: MS.P.extraMsl, cool: MS.P.cool, act: MS.P.act, open: document.getElementById('upg').classList.contains('on') }))));
+    console.log('upgrade', JSON.stringify(before), '->', JSON.stringify(await page.evaluate(() => ({ max: MS.P.max, msl: MS.P.extraMsl, reload: MS.P.reload, act: MS.P.act, open: document.getElementById('upg').classList.contains('on') }))));
     console.log('errors', errs.length ? errs.slice(0, 5).join(' | ') : 'none'); throw 0 }
   if (scen === 'walk') {
     await page.evaluate(() => { MS.start(); MS.P.god = true; MS.G.queue = []; MS.G.breakT = 999 });
