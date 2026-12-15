@@ -5,8 +5,8 @@ import { initCity, stepCity, fadeOccluders, followSun, WARDS, B, CITY, wardOf, c
 import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND } from './units.js';
 import { loadSfx, snd, unlock, music, pauseAudio, setMusicOn, setSfxVol, stepAmbience, AUDIO } from './audio.js';
 
-const VERSION = '0.1.0';
-const CHANGES = [['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
+const VERSION = '0.1.1';
+const CHANGES = [['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
 export const G = { state: 'load', wave: 0, queue: [], spawnT: 0, breakT: 0, edges: [0, 1], paused: false, bot: SHOWCASE, best: +(localStorage.msBest || 0), boss: null, lostMsg: {} };
 const DE = document.documentElement;
 DE.classList.toggle('showcase', SHOWCASE); if (SHOWCASE) DE.classList.add('sc-wait');
@@ -87,7 +87,7 @@ function stepWave(dt) {
   if (G.spawnT <= 0 && G.queue.length && alive < capN) {
     G.spawnT = rnd(3.5, 6.5) * (G.wave < 3 ? 1.2 : 1); const edge = G.edges[(Math.random() * G.edges.length) | 0], n = Math.min(G.queue.length, 1 + ((Math.random() * 3) | 0));
     for (let i = 0; i < n; i++) { const k = G.queue.shift(), fly = !!KIND[k].fly, [x, z] = edgePoint(edge, fly);
-      const e = spawnEnemy(k, x + rnd(-3, 3) * i, z + rnd(-3, 3) * i, { ward: wardOf(x + rnd(-2, 2) || 1, z + rnd(-2, 2) || 1), cargo: k === 'dropship' ? 3 : 0, hpK: 1 + (G.wave - 1) * 0.06 });
+      const e = spawnEnemy(k, x + rnd(-3, 3) * i, z + rnd(-3, 3) * i, { ward: wardOf(x + rnd(-2, 2) || 1, z + rnd(-2, 2) || 1), cargo: k === 'dropship' ? 3 : 0, hunt: k !== 'dropship' && Math.random() < 0.6, hpK: 1 + (G.wave - 1) * 0.06 });
       if (k === 'boss') { G.boss = e; msg('Warlord', 'Heavy Assault Frame'); snd('growl', { vol: 0.9 }); cap('Boss', 'Heavy assault frame') }
       if (k === 'gunship') snd('ship', { vol: 0.5, x: e.x, z: e.z }) } }
   if (!G.queue.length && alive === 0) waveClear();
@@ -110,6 +110,19 @@ CITY.onFall = (b, mine) => { if (mine && G.state === 'play') { U.score -= 500; f
 let floatT = 0; function floatMsg(s) { const f = $('float'); f.textContent = s; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on') }
 const wardEls = WARDS.map((w, i) => { const d = document.createElement('div'); d.className = 'ward'; d.innerHTML = `<b>${w.name}</b><span><i></i></span>`; $('wards').appendChild(d); return d });
 const rad = $('radar'), rg = rad.getContext('2d');
+// off-screen threat arrows: one chevron on the screen edge per enemy you can't see, pointing at it
+const THR = [], _v = new THREE.Vector3();
+for (let i = 0; i < 10; i++) { const d = document.createElement('i'); d.className = 'thr'; $('thrs').appendChild(d); THR.push(d) }
+function threats() {
+  let n = 0; const W = innerWidth, H = innerHeight;
+  if (G.state === 'play' || G.state === 'break') for (const e of U.list) { if (!e.alive || n >= THR.length) continue;
+    _v.set(e.x, (e.fly || 0) + e.hh * 0.5, e.z).project(cam); let x = _v.x, y = _v.y; const behind = _v.z > 1;
+    if (!behind && Math.abs(x) < 0.98 && Math.abs(y) < 0.96) continue;
+    if (behind) { x = -x; y = -y } const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.8) || 1; x /= m; y /= m;
+    const el = THR[n++], a = Math.atan2(-y * H, x * W), big = e.k.big || e.kind === 'boss';
+    el.style.transform = `translate(${(x + 1) / 2 * W}px,${(1 - y) / 2 * H}px) rotate(${a}rad) scale(${big ? 1.35 : 1})`; el.style.display = 'block'; el.classList.toggle('air', !!e.fly) }
+  for (let i = n; i < THR.length; i++) THR[i].style.display = 'none';
+}
 let hudT = 0;
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
@@ -178,7 +191,7 @@ function frame(now) {
   followSun(CAM.x, CAM.z); if (!CAM.title) fadeOccluders(cam.position.x, cam.position.y, cam.position.z, P.x, P.z, dt); stepAmbience(dt, CITY.burning);
   // the aim reticle sits where your lasers are going
   if (!TOUCH && mouse && G.state === 'play') { const r = $('ret'); r.style.transform = `translate(${mouse[0]}px,${mouse[1]}px)`; r.classList.toggle('lock', !!P.lock) }
-  hud(dt); draw();
+  hud(dt); threats(); draw();
 }
 
 // ================= boot =================

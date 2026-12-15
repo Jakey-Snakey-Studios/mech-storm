@@ -1,5 +1,13 @@
 # Mech Storm Changelog
 
+## 0.1.1 (Dec 15, 2026) Playtest Fixes
+- The torso no longer spins. It's locked to the legs, and the whole mech turns toward your aim at a heavy, capped rate. Walking backwards plays the walk in reverse.
+- Lasers fire straight ahead unless a target is in front of the guns.
+- Missiles now wreck buildings: a salvo takes most of a building down (was barely a scratch).
+- The city has a real edge: a ring of giant concrete barriers past the ring road, with checkpoint gates and flashing beacons on the roads the enemy uses. The camera can now follow you to the wall.
+- Enemies come to you: most of each wave hunts your mech instead of chewing on the edge buildings, and they notice you from further away.
+- Red arrows on the screen edge point to every enemy you can't see (orange for aircraft).
+
 ## 0.1.0 (Dec 14, 2026) Vertical Slice
 - One city of 16 blocks in four wards (Old Quarter, Midtown, Riverside, Foundry), about 56 buildings that take damage, catch fire and collapse into rubble.
 - Your mech, STORM-7: twin pulse lasers with heat, a 14-rocket homing missile salvo, artillery that walks twelve shells across a marked circle, and jump jets with a landing shockwave. The torso twists toward your aim.

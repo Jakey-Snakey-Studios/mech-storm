@@ -32,3 +32,4 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 - three.js, MIT licence.
 
 Inspired by MechCommander and city-defence mech games. No assets from any of them are used.
+- Concrete barrier: Jakey Snakey Studios (Meshy), from the Crumple Zone set.

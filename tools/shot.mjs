@@ -20,6 +20,24 @@ try {
   await page.waitForFunction(() => window.MS && MS.G.state !== 'load', null, { timeout: 40000 });
   await page.screenshot({ path: out + '/0-title.jpg', quality: 80 });
   if (scen === 'title') throw 0;
+  if (scen === 'fix') {
+    await page.evaluate(() => { MS.start(); MS.P.god = true });
+    for (let i = 0; i < 10; i++) { await page.waitForTimeout(2500);
+      console.log(JSON.stringify(await page.evaluate(() => ({ t: Math.round(MS.G.wave), alive: MS.U.list.filter(e => e.alive).length, hunters: MS.U.list.filter(e => e.alive && e.hunt).length,
+        near: MS.U.list.filter(e => e.alive && Math.hypot(e.x - MS.P.x, e.z - MS.P.z) < 60).length, arrows: [...document.querySelectorAll('.thr')].filter(d => d.style.display === 'block').length, fps: Math.round(MS.STATS.fps) })))) }
+    await page.screenshot({ path: out + '/a-fight.jpg', quality: 80 });
+    // torso: hold aim on a target circling the mech, walk backwards; yaw must change smoothly
+    const yaws = await page.evaluate(async () => { const r = []; for (let i = 0; i < 40; i++) { MS.INP.ax = Math.sin(i * 0.4); MS.INP.az = Math.cos(i * 0.4); MS.INP.mz = 1; await new Promise(f => setTimeout(f, 50)); r.push(+MS.P.yaw.toFixed(2)) } MS.INP.mz = 0; return r });
+    let mx = 0; for (let i = 1; i < yaws.length; i++) mx = Math.max(mx, Math.abs(yaws[i] - yaws[i - 1])); console.log('max yaw step per 50ms', mx.toFixed(2));
+    // missiles on a building, no enemies about
+    const r = await page.evaluate(async () => { for (const e of MS.U.list) e.alive = false; MS.G.queue.length = 0; const b = MS.B.filter(b => b.alive).sort((a, c) => Math.hypot(a.cx - MS.P.x, a.cz - MS.P.z) - Math.hypot(c.cx - MS.P.x, c.cz - MS.P.z))[0];
+      const h0 = b.hp; MS.mouseAim = [b.cx, b.cz]; MS.P.mslCd = 0; MS.INP.aimPt = [b.cx, b.cz]; MS.INP.missile = true; await new Promise(f => setTimeout(f, 4000)); return { max: Math.round(b.max), before: Math.round(h0), after: Math.round(b.hp), alive: b.alive } });
+    console.log('missiles vs building', JSON.stringify(r));
+    // the edge
+    await page.evaluate(() => { MS.P.x = 0; MS.P.z = -128; MS.P.yaw = Math.PI });
+    await page.waitForTimeout(2500); await page.screenshot({ path: out + '/b-edge.jpg', quality: 80 });
+    await page.evaluate(() => { MS.P.x = -90; MS.P.z = -130 }); await page.waitForTimeout(2000); await page.screenshot({ path: out + '/c-edge.jpg', quality: 80 });
+    console.log('errors', errs.length ? errs.slice(0, 5).join(' | ') : 'none'); throw 0 }
   await page.evaluate(() => { MS.start(); MS.bot(true) });
   if (scen === 'art') { await page.addStyleTag({ content: '#hud,#ret,#tbtn,#touch,#jssBack{display:none!important}' }); await page.waitForTimeout(3000); await page.evaluate(() => { const S = MS.spawnEnemy; for (let i = 0; i < 4; i++) S('raider', MS.P.x + 20 - i * 12, MS.P.z - 45); S('heavy', MS.P.x - 15, MS.P.z - 60); S('striker', MS.P.x + 25, MS.P.z - 55) }); for (let i = 0; i < 8; i++) { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/art${i}.jpg`, quality: 92 }) } throw 0 }
   await page.waitForTimeout(3500);

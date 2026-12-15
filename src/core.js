@@ -97,7 +97,7 @@ export function stepCam(dt, px, pz, ax, az) {
   CAM.trauma = Math.max(0, CAM.trauma - dt * 1.4);
   const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 29;
   const sx = s * 2.2 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sz = s * 2.2 * (Math.cos(t * 1.7) + Math.sin(t * 3.7) * 0.5);
-  const x = clamp(CAM.x, -ARENA + 20, ARENA - 20) + sx, z = clamp(CAM.z, -ARENA + 14, ARENA - 24) + sz;
+  const x = clamp(CAM.x, -ARENA + 2, ARENA - 2) + sx, z = clamp(CAM.z, -ARENA - 6, ARENA - 4) + sz;
   cam.position.set(x, VIEW.h, z + VIEW.back); cam.lookAt(x, 0, z - 2);
   cam.rotation.z += s * 0.018 * Math.sin(t * 2.3);
 }

@@ -14,4 +14,5 @@ Stage: Vertical Slice (0.1.0, Dec 14, 2026).
 - [ ] Home-screen icon art (0.1.0 uses a gameplay crop)
 
 ## Done
+- [x] Playtest fixes: torso spin, missile damage to buildings, city edge, enemies off screen (0.1.1)
 - [x] Vertical slice: city, wards, destruction, four weapons, eight enemy types, waves, HUD, touch (0.1.0)

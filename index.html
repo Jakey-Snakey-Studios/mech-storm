@@ -120,9 +120,14 @@ html.touch #help .k{display:none}html:not(.touch) #help .t{display:none}
 html.showcase #title,html.showcase #bPause{display:none!important}
 @media (max-height:430px){#mech{width:200px;padding:6px 10px 7px}.ward{width:74px}#wards{gap:4px;padding:5px 8px}#wv{font-size:17px}#radar{display:none}.tb{width:62px;height:62px}#bMsl{width:74px;height:74px}#msgT{font-size:34px}}
 @media (max-aspect-ratio:1/1){#wards{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}.ward{width:76px}#boss{top:calc(max(10px,env(safe-area-inset-top)) + 140px);width:80vw}}
+#thrs{position:fixed;inset:0;pointer-events:none;z-index:4}
+.thr{position:absolute;left:0;top:0;display:none;width:0;height:0;margin:-9px 0 0 -14px;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:16px solid var(--red);filter:drop-shadow(0 0 4px rgba(255,74,58,.8));transform-origin:14px 9px}
+.thr.air{border-left-color:var(--hz)}
+.showcase #thrs{display:none}
 </style></head>
 <body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
+<div id="thrs"></div>
 <div id="hud">
   <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div class="bar" id="htw"><i id="htI"></i></div>
     <div class="row"><span>Score <b id="sc">0</b></span><span>Collateral <b id="cl">0</b></span></div></div>

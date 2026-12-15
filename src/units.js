@@ -82,16 +82,16 @@ export function stepPlayer(dt, inp) {
   if (al > 0.1) { dirX /= al; dirZ /= al } else if (spd > 1) { dirX = P.vx / spd; dirZ = P.vz / spd } else { dirX = Math.sin(P.aim); dirZ = Math.cos(P.aim) }
   const lock = (inp.firing || inp.assist) ? aimAssist(P.x, P.z, dirX, dirZ, TOUCH ? 0.42 : 0.2, LASER_RANGE + 5) : null; P.lock = lock;
   if (lock && TOUCH) { const dx = lock.x - P.x, dz = lock.z - P.z, d = Math.hypot(dx, dz); dirX = dx / d; dirZ = dz / d }
-  const want = Math.atan2(dirX, dirZ);
-  P.aim += angDiff(P.aim, want) * (1 - Math.exp(-dt * 14));
-  // legs face the way you walk; the torso twists up to 100 degrees toward the aim
-  const legYaw = spd > 2 ? Math.atan2(P.vx, P.vz) : P.yaw;
-  P.yaw += angDiff(P.yaw, legYaw) * (1 - Math.exp(-dt * 7));
-  let tw = angDiff(P.yaw, P.aim); if (Math.abs(tw) > 1.75) { P.yaw += (Math.abs(tw) - 1.75) * Math.sign(tw); tw = Math.sign(tw) * 1.75 }
+  // the whole mech turns as one piece (torso locked to the legs): it faces the aim while you aim or fire,
+  // otherwise the way it walks, at a heavy capped turn rate so it never whips around
+  const aiming = al > 0.1 || inp.firing || !!lock;
+  const want = aiming ? Math.atan2(dirX, dirZ) : spd > 2 ? Math.atan2(P.vx, P.vz) : P.yaw;
+  const dA = angDiff(P.yaw, want), maxTurn = (TOUCH ? 3.2 : 3.8) * dt;
+  P.yaw += clamp(dA * (1 - Math.exp(-dt * 10)), -maxTurn, maxTurn); P.aim = P.yaw;
   P.g.position.set(P.x, 0.35 + P.lift, P.z); P.g.rotation.y = P.yaw;
-  if (!P.jump) { if (spd > 8) play(P, 'Run', 0.2, 0.85); else if (spd > 1.2) play(P, 'Walk', 0.2, 1.1); else play(P, 'Idle') }
+  const back = spd > 1.2 && (P.vx * Math.sin(P.yaw) + P.vz * Math.cos(P.yaw)) / spd < -0.3;
+  if (!P.jump) { if (spd > 8 && !back) play(P, 'Run', 0.2, 0.85); else if (spd > 1.2) play(P, 'Walk', 0.2, back ? -1 : 1.1); else play(P, 'Idle') }
   if (P.m.mixer) P.m.mixer.update(dt);
-  twist(P.m.torso, tw);
   // heavy footsteps
   if (!P.jump && spd > 2) { P.stepT -= dt * spd / (spd > 8 ? 6 : 4.4); if (P.stepT <= 0) { P.stepT = 1; snd('steps', { vol: 0.35, x: P.x, z: P.z, gap: 0.2, off: rnd(0, 6), dur: 0.5, det: 0.1 }); shake(0.04); dust(P.x + rnd(-2, 2), P.z + rnd(-2, 2), 0.5) } }
   // aim point on the ground, for missiles and artillery
@@ -107,8 +107,8 @@ export function stepPlayer(dt, inp) {
 }
 function fireLaser(side) {
   const [ox, oy, oz] = mount(side, 8.2, 2.7, 3.6);
-  const t = P.lock; let tx, ty, tz;
-  if (t) { tx = t.x + rnd(-.6, .6); ty = t.fly ? t.fly + 1 : t.hh * 0.55; tz = t.z + rnd(-.6, .6) } else { tx = ox + P.dirX * LASER_RANGE; ty = 3; tz = oz + P.dirZ * LASER_RANGE }
+  let t = P.lock; if (t && Math.abs(angDiff(P.yaw, Math.atan2(t.x - P.x, t.z - P.z))) > 0.45) t = null; let tx, ty, tz;
+  if (t) { tx = t.x + rnd(-.6, .6); ty = t.fly ? t.fly + 1 : t.hh * 0.55; tz = t.z + rnd(-.6, .6) } else { tx = ox + Math.sin(P.yaw) * LASER_RANGE; ty = 3; tz = oz + Math.cos(P.yaw) * LASER_RANGE }
   let dx = tx - ox, dy = ty - oy, dz = tz - oz; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
   let end = Math.min(LASER_RANGE, L + (t ? 0 : 0)), hitE = null, hitB = null;
   if (dy < 0) { const tg = -oy / dy; if (tg < end) end = tg }
@@ -154,7 +154,7 @@ function stepMissiles(dt) {
     const bh = inBuilding(m.x, m.y, m.z); if (bh) boom = true;
     if (!m.mine && Math.hypot(m.x - P.x, m.z - P.z) < P.r + 1 && m.y < 14 + P.lift) boom = true;
     if (m.mine) for (const e of U.list) if (e.alive && Math.hypot(e.x - m.x, e.z - m.z) < e.r + 1 && Math.abs(m.y - ((e.fly || 0) + e.hh * 0.5)) < e.hh * 0.6 + 1.5) boom = true;
-    if (boom) { M[i] = M[M.length - 1]; M.pop(); blast(m.x, Math.max(0, m.y), m.z, m.mine ? 0.85 : 0.9, m.mine ? 7 : 6, m.mine ? 58 : m.dmg, m.mine, bh ? 32 : 10) }
+    if (boom) { M[i] = M[M.length - 1]; M.pop(); blast(m.x, Math.max(0, m.y), m.z, m.mine ? 0.85 : 0.9, m.mine ? 7 : 6, m.mine ? 58 : m.dmg, m.mine, m.mine ? (bh ? 95 : 30) : (bh ? 32 : 10)) }
   }
 }
 // an explosion that hurts: enemies, you, and the city around it
@@ -209,7 +209,7 @@ export function spawnEnemy(kind, x, z, o = {}) {
   const k = KIND[kind], m = makeModel(k.f, k.h ? { h: k.h } : { len: k.len });
   const e = { kind, k, m, g: m.g, x, z, vx: 0, vz: 0, yaw: Math.atan2(-x, -z), hp: k.hp * (o.hpK || 1), max: k.hp * (o.hpK || 1), r: k.r, alive: true,
     hh: k.h || m.g.userData.size.y, fly: k.fly ? k.fly + 30 : 0, cd: rnd(1, k.cd || 2), side: Math.random() < 0.5 ? -1 : 1, aggro: 0, ward: o.ward ?? wardOf(-x, -z),
-    tb: null, kx: 0, kz: 0, bob: rnd(0, 6), deadT: 0, cargo: o.cargo || 0, leave: false, beamT: 0, burst: 0, phase: 0, orbit: rnd(0, 6) };
+    tb: null, kx: 0, kz: 0, bob: rnd(0, 6), deadT: 0, cargo: o.cargo || 0, leave: false, hunt: !!o.hunt, beamT: 0, burst: 0, phase: 0, orbit: rnd(0, 6) };
   e.g.position.set(x, e.fly, z); e.g.rotation.y = e.yaw;
   if (k.rig) play(e, 'Walk', 0, 1.2);
   U.list.push(e); return e;
@@ -253,7 +253,7 @@ export function stepEnemies(dt) {
     e.cd -= dt; e.aggro -= dt;
     const pd = Math.hypot(P.x - e.x, P.z - e.z);
     // target: you when close or after you hit it, otherwise a building in its ward
-    let tx, ty, tz, tb = null, toPlayer = P.alive && (pd < 42 || e.aggro > 0 || e.kind === 'boss' || e.kind === 'elite' && pd < 70);
+    let tx, ty, tz, tb = null, toPlayer = P.alive && (pd < 60 || e.hunt || e.aggro > 0 || e.kind === 'boss' || e.kind === 'elite' && pd < 70);
     if (!toPlayer) { if (!e.tb || !e.tb.alive) e.tb = nearestBuilding(e.x, e.z, WARDS[e.ward].hp > 0.05 ? e.ward : -1) || null; tb = e.tb; if (!tb) toPlayer = P.alive }
     if (toPlayer) { tx = P.x; ty = P.lift + 5; tz = P.z } else if (tb) { tx = tb.cx; ty = Math.min(tb.h * 0.4, 14); tz = tb.cz } else { tx = 0; ty = 0; tz = 0 }
     if (e.kind === 'dropship') stepDropship(e, dt);

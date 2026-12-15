@@ -29,8 +29,8 @@ const M = {};
 
 export async function loadCity() {
   await Promise.all(Object.entries(CAT).filter(([, c]) => !c.skip).map(([k, c]) => opt('assets/' + c.f).then(g => { if (g) M[k] = g.scene })));
-  const [sky, planter, bollard] = await Promise.all([opt('assets/city/nightsky.glb'), opt('assets/kit/prop_planter_single.glb'), opt('assets/kit/prop_bollard.glb')]);
-  M.sky = sky && sky.scene; M.planter = planter && planter.scene; M.bollard = bollard && bollard.scene;
+  const [sky, planter, bollard, barrier] = await Promise.all([opt('assets/city/nightsky.glb'), opt('assets/kit/prop_planter_single.glb'), opt('assets/kit/prop_bollard.glb'), opt('assets/kit/barrier.glb')]);
+  M.barrier = barrier && barrier.scene; M.sky = sky && sky.scene; M.planter = planter && planter.scene; M.bollard = bollard && bollard.scene;
 }
 
 // ---------- ground ----------
@@ -116,7 +116,29 @@ function buildCity() {
     else place(k === 1 ? 'tower' : k === 2 ? 'kitL' : 'kitM', cx, cz, ((i + j) & 1) * Math.PI, 40, 40, 0, false);
   }
 }
-export async function initCity() { await loadCity(); ground(); lights(); buildCity() }
+// ---------- the perimeter: a ring of giant concrete barriers past the ring road, with checkpoint gates on the
+// three roads into each side (where the enemy comes in), hazard beacons on the gate posts ----------
+const BEACONS = [];
+function perimeter() {
+  if (!M.barrier) return; let src = null; M.barrier.updateMatrixWorld(true); M.barrier.traverse(o => { if (o.isMesh && !src) src = o });
+  const geo = src.geometry.clone().applyMatrix4(src.matrixWorld), mat = src.material.clone(); mat.color = new THREE.Color(0xa9a49a);
+  const W = ARENA + 8, gates = [-PITCH, 0, PITCH], pieces = [];
+  for (let side = 0; side < 4; side++) {
+    const put = (s, n, sx, sy, sz, rot = 0) => { // s along the side, n outward from the wall line
+      const ax = side & 1 ? 0 : 1, sg = side < 2 ? -1 : 1; let x, z, ry;
+      if (ax) { x = s; z = sg * (W + n); ry = Math.PI / 2 } else { x = sg * (W + n); z = s; ry = 0 }
+      pieces.push([x, z, ry + rot, sx, sy, sz]) };
+    for (let s = -W; s <= W; s += 14) { if (gates.some(g => Math.abs(s - g) < 15)) continue; put(s, 0, 5, 10, 5) }
+    for (const g of gates) { put(g - 16, 0, 6, 14, 2.4); put(g + 16, 0, 6, 14, 2.4); // tall gate posts
+      for (const o of [-8, 0, 8]) put(g + o + (o ? 0 : 2), -3, 2.6, 2.6, 2.6, 0); for (const o of [-4, 4]) put(g + o, 4, 2.6, 2.6, 2.6, 0); // staggered checkpoint blocks
+      for (const o of [-16, 16]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), new THREE.MeshStandardMaterial({ color: 0x330800, emissive: 0xff3010, emissiveIntensity: 2 }));
+        const ax = side & 1 ? 0 : 1, sg = side < 2 ? -1 : 1; if (ax) b.position.set(g + o, 14.2, sg * W); else b.position.set(sg * W, 14.2, g + o); S.add(b); BEACONS.push(b) } }
+  }
+  const im = new THREE.InstancedMesh(geo, mat, pieces.length), o = new THREE.Object3D();
+  pieces.forEach(([x, z, ry, sx, sy, sz], i) => { o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix) });
+  im.castShadow = !TOUCH; im.receiveShadow = true; S.add(im);
+}
+export async function initCity() { await loadCity(); ground(); lights(); buildCity(); perimeter() }
 
 // ---------- queries ----------
 // ray (o + d t) against standing buildings' boxes; returns nearest {t, b} within maxT
@@ -179,7 +201,9 @@ function rubble(b) {
 }
 export function clearRubble() { if (RUB) { RUB.count = 0; rubN = 0 } FX.scorch.clear() }
 let fireBudget = 0;
+let bT = 0;
 export function stepCity(dt) {
+  bT += dt; const on = Math.sin(bT * 4.5) > 0.2; for (const b of BEACONS) b.material.emissiveIntensity = on ? 3 : 0.15;
   fireBudget += dt * (TOUCH ? 40 : 70);
   for (const b of B) {
     if (b.hitT > 0) b.hitT -= dt;
