@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.3.1 (Dec 15, 2026)
+- Every code file is now stamped with the version, so a phone that kept old files for up to 10 minutes loads the whole new build at once instead of a mix of old and new.
+
 ## 0.3.0 (Dec 15, 2026) Void Ace Weapons
 - Overheating is gone: fire as long as you like.
 - Guns now work the Void Ace way: fast glowing bolts from alternating arm cannons, aimed at the target's lead point. Up to one shot in five streaks just past a small target at range.
