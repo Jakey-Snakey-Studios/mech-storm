@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.3.2 (Dec 15, 2026)
+- Faster download: the city buildings and STORM-7 now ship compressed (Draco), 3D models 24.8 MB → 14.9 MB. They look the same: every changed model was rendered before and after and compared, with no visible difference. Graphics memory is unchanged.
+
 ## 0.3.1 (Dec 15, 2026)
 - Every code file is now stamped with the version, so a phone that kept old files for up to 10 minutes loads the whole new build at once instead of a mix of old and new.
 

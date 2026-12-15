@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 export { THREE };
 
 export const $ = id => document.getElementById(id);
@@ -48,7 +49,8 @@ export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LA
 export const clearLater = () => LATER.length = 0;
 
 // ---------- loading (retries: Pages returns 503s while it publishes) ----------
-const GL = new GLTFLoader(); GL.setMeshoptDecoder(MeshoptDecoder);
+// 0.3.2: the city buildings and STORM-7 ship Draco-compressed (decoder bundled in lib/draco, no CDN)
+const GL = new GLTFLoader(); GL.setMeshoptDecoder(MeshoptDecoder); GL.setDRACOLoader(new DRACOLoader().setDecoderPath('lib/draco/').setDecoderConfig({ type: 'wasm' }));
 const TL = new THREE.TextureLoader();
 export const LOAD = { req: 0, done: 0, onProg: null };
 const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
