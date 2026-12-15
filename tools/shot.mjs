@@ -21,6 +21,7 @@ try {
   await page.screenshot({ path: out + '/0-title.jpg', quality: 80 });
   if (scen === 'title') throw 0;
   await page.evaluate(() => { MS.start(); MS.bot(true) });
+  if (scen === 'art') { await page.addStyleTag({ content: '#hud,#ret,#tbtn,#touch,#jssBack{display:none!important}' }); await page.waitForTimeout(3000); await page.evaluate(() => { const S = MS.spawnEnemy; for (let i = 0; i < 4; i++) S('raider', MS.P.x + 20 - i * 12, MS.P.z - 45); S('heavy', MS.P.x - 15, MS.P.z - 60); S('striker', MS.P.x + 25, MS.P.z - 55) }); for (let i = 0; i < 8; i++) { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/art${i}.jpg`, quality: 92 }) } throw 0 }
   await page.waitForTimeout(3500);
   await page.evaluate(() => { const S = MS.spawnEnemy; S('raider', 25, -25); S('raider', 30, -20); S('tank', -25, -35); S('striker', 10, -45); S('gunship', 40, -70); S('heavy', -10, -60) });
   for (let i = 1; i <= 6; i++) { await page.waitForTimeout(2500); await page.screenshot({ path: `${out}/${i}-fight.jpg`, quality: 80 }) }
