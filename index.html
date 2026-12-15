@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script>
+/* Jakey Snakey: iOS 26 Home Screen fix. Installed web apps report a viewport that stops short of the
+   bottom of the screen (a dark band, panels cut off). When running from the Home Screen, measure the real
+   screen height (100lvh) and stretch the full-screen layers and window.innerHeight to it. */
+(function () {
+  var sa = (window.navigator.standalone === true) || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches));
+  if (!sa) return;
+  var de = document.documentElement, pr = document.createElement('div');
+  pr.style.cssText = 'position:absolute;left:-9px;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
+  de.appendChild(pr);
+  var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  var raw = function () { return d && d.get ? d.get.call(window) : de.clientHeight };
+  var H = 0;
+  function measure() {
+    var ih = raw(), p = pr.offsetHeight, land = innerWidth > ih, sh = Math.max(screen.width, screen.height), sw = Math.min(screen.width, screen.height), cap = (land ? sw : sh) + 2;
+    H = (p > ih + 16 && p - ih < 160 && p <= cap) ? p : 0; return H;
+  }
+  try { Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return H || raw() } }) } catch (e) {}
+  var st = document.createElement('style'); de.appendChild(st);
+  function apply() {
+    measure();
+    st.textContent = H ? 'html,body{height:' + H + 'px!important;min-height:' + H + 'px}' : '';
+    if (!document.body) return;
+    var all = document.body.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) { var el = all[i], c;
+      if (el.dataset.jssFit) { el.style.height = H ? H + 'px' : ''; el.style.bottom = H ? 'auto' : ''; continue }
+      c = getComputedStyle(el); if (c.position !== 'fixed' || c.top !== '0px' || c.bottom !== '0px') continue;
+      el.dataset.jssFit = 1; if (H) { el.style.height = H + 'px'; el.style.bottom = 'auto' } }
+  }
+  var tm = 0, later = function () { clearTimeout(tm); tm = setTimeout(apply, 60) };
+  measure();
+  addEventListener('DOMContentLoaded', function () { apply(); try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }) } catch (e) {} });
+  addEventListener('load', apply); addEventListener('resize', function () { measure(); later() }); addEventListener('orientationchange', function () { setTimeout(apply, 250) });
+})();
+</script>
+<title>Mech Storm</title>
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Mech Storm"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/"}}</script>
+<style>
+/* Mech Storm: a mech cockpit read-out. Gunmetal plates, hazard orange for your systems, laser cyan for your fire,
+   signal red for hostiles, ward green for the city. Fonts: Oxanium (display) + Saira Semi Condensed (interface). */
+@font-face{font-family:'Ox';src:url(fonts/oxanium-latin-800-normal.woff2) format('woff2');font-weight:800}
+@font-face{font-family:'Ox';src:url(fonts/oxanium-latin-700-normal.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Ox';src:url(fonts/oxanium-latin-600-normal.woff2) format('woff2');font-weight:600}
+@font-face{font-family:'Sa';src:url(fonts/saira-semi-condensed-latin-500-normal.woff2) format('woff2');font-weight:500}
+@font-face{font-family:'Sa';src:url(fonts/saira-semi-condensed-latin-600-normal.woff2) format('woff2');font-weight:600}
+@font-face{font-family:'Sa';src:url(fonts/saira-semi-condensed-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{--ink:#0b0f13;--plate:#151c23;--edge:#34424d;--txt:#e3e7e9;--dim:#8c99a2;--hz:#ff8a1f;--cy:#4fd8ff;--red:#ff4a3a;--grn:#9be36b;--jss-c:#ff8a1f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--txt);font-family:Sa,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,4,10,.42))}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px rgba(255,50,30,.5)}#hurt.on{animation:hurt .3s ease-out}
+@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+.plate{background:linear-gradient(165deg,rgba(28,37,45,.9),rgba(11,15,19,.86));border:1px solid var(--edge);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}#hud.on{display:block}
+#mech{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));padding:8px 12px 9px;width:230px}
+#mech .nm{display:flex;justify-content:space-between;align-items:baseline;font:700 15px Ox;letter-spacing:.08em;color:var(--hz)}#mech .nm em{font:600 13px Sa;color:var(--dim);font-style:normal;letter-spacing:0}
+.bar{height:9px;background:#0a0e12;border:1px solid #29343c;margin-top:5px}.bar i{display:block;height:100%;width:100%;transition:width .12s}
+#hpw i{background:linear-gradient(90deg,#d7e6ee,#fff)}#hpw.low i{background:var(--red)}
+#htw{height:5px}#htw i{background:var(--cy)}#htw.over i{background:var(--red);animation:blink .3s infinite}
+@keyframes blink{50%{opacity:.35}}
+#mech .row{display:flex;justify-content:space-between;font:600 13px Sa;color:var(--dim);margin-top:5px}#mech .row b{font:700 16px Ox;color:var(--txt);font-variant-numeric:tabular-nums}
+#wards{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;padding:7px 10px}
+.ward{width:92px}.ward b{display:block;font:600 13px Sa;color:var(--grn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ward span{display:block;height:6px;background:#0a120b;border:1px solid #2f4a2b;margin-top:3px}.ward i{display:block;height:100%;background:var(--grn);transition:width .2s}
+.ward.low b{color:#ffd36b}.ward.low i{background:#ffd36b}.ward.lost b{color:var(--red);text-decoration:line-through}.ward.lost i{background:var(--red)}
+#wave{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));text-align:right;padding:7px 14px 8px 18px}
+#wv{font:800 20px Ox;letter-spacing:.05em}#wave small{display:block;font:600 13px Sa;color:var(--dim)}#wave small b{color:var(--red);font:700 14px Ox}
+#bPause{pointer-events:auto;position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 62px);width:40px;height:34px;display:grid;place-items:center;font:800 14px Ox;color:var(--txt);border:1px solid var(--edge);background:rgba(11,15,19,.8);cursor:pointer}
+#radar{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(20,30,38,.85),rgba(8,12,15,.9));border:1px solid var(--edge)}
+html.touch #radar{width:104px;height:104px;top:calc(max(10px,env(safe-area-inset-top)) + 100px);bottom:auto}
+#boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:min(460px,50vw);display:none;text-align:center;font:700 14px Ox;letter-spacing:.14em;color:var(--red);padding:5px 12px 8px}
+#boss.on{display:block}#boss div{height:8px;background:#1a0b0a;margin-top:4px;border:1px solid #5a2620}#boss i{display:block;height:100%;width:100%;background:var(--red)}
+#msg{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.85)}
+#msg.on{animation:msg 3s ease-out forwards}@keyframes msg{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0}}
+#msgT{display:block;font:800 clamp(32px,6vw,60px)/1 Ox;letter-spacing:.04em}#msgS{font:600 15px Sa;color:var(--dim)}
+#float{position:absolute;left:50%;top:36%;transform:translateX(-50%);font:700 18px Ox;color:var(--red);opacity:0;text-shadow:0 2px 10px #000}#float.on{animation:fl 1.6s ease-out forwards}
+@keyframes fl{0%{opacity:0;transform:translate(-50%,8px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-22px)}}
+/* desktop weapon strip */
+#wpn{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px}
+.w{width:142px;padding:7px 10px 8px;position:relative;font:600 13px Sa;color:var(--dim)}.w b{display:block;font:700 15px Ox;color:var(--txt);letter-spacing:.04em}
+.w kbd{position:absolute;right:8px;top:7px;font:700 12px Ox;color:var(--hz);border:1px solid #5a3d1e;padding:0 5px}
+.w::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:calc(var(--k,1)*100%);background:var(--hz)}.w.rdy::after{background:var(--cy)}.w.rdy b{color:var(--cy)}
+html.touch #wpn{display:none}
+#ret{position:fixed;left:-22px;top:-22px;width:44px;height:44px;pointer-events:none;z-index:3;display:none}html:not(.touch) #hud.on~#ret{display:block}
+#ret::before,#ret::after{content:'';position:absolute;inset:0;border:2px solid var(--cy);border-radius:50%;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%,65% 0)}
+#ret::after{inset:17px;border:none;background:var(--cy);border-radius:50%;clip-path:none}#ret.lock::before{border-color:var(--red);transform:scale(.8)}#ret.lock::after{background:var(--red)}
+/* touch: twin sticks and three weapon buttons */
+#touch{position:fixed;inset:0;z-index:1;display:none}html.touch #hud.on~#touch{display:block}
+.stk{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(10,14,18,.25);opacity:0;pointer-events:none;transition:opacity .15s}
+.stk.on{opacity:1}.stk i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35)}#stR i{background:rgba(79,216,255,.5)}
+#tbtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:3;display:none;gap:12px;align-items:flex-end}html.touch #hud.on~#tbtn{display:flex}
+.tb{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;font:700 12px Ox;letter-spacing:.04em;color:var(--txt);text-align:center;line-height:1.05;
+  background:conic-gradient(var(--hz) calc(var(--k,1)*360deg),rgba(20,26,32,.85) 0);border:2px solid var(--edge);position:relative}
+.tb::before{content:'';position:absolute;inset:5px;border-radius:50%;background:rgba(12,16,20,.92)}.tb span{position:relative}
+.tb.rdy{background:var(--cy);box-shadow:0 0 14px rgba(79,216,255,.5)}#bMsl{width:84px;height:84px;font-size:13px}
+html.touch #wave{top:max(10px,env(safe-area-inset-top))}
+/* screens */
+.scr{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px}.scr.on{display:flex}
+#title{background:linear-gradient(180deg,rgba(6,9,12,.2),rgba(6,9,12,.1) 40%,rgba(6,9,12,.85))}
+#logo{font:800 clamp(52px,11vw,120px)/0.9 Ox;letter-spacing:.06em;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.7)}#logo span{color:var(--hz)}
+#tag{font:600 clamp(15px,2.2vw,20px) Sa;color:#c9d2d7;margin:12px 0 26px;text-shadow:0 2px 10px #000}
+.btn{pointer-events:auto;font:700 18px Ox;letter-spacing:.1em;color:#111;background:var(--hz);border:none;padding:14px 38px;cursor:pointer;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);margin:5px}
+.btn.alt{background:#26313a;color:var(--txt)}
+#help{margin-top:22px;font:500 14px/1.55 Sa;color:#b4bec4;text-shadow:0 1px 6px #000;max-width:620px}#help b{color:var(--hz);font-weight:700}
+html.touch #help .k{display:none}html:not(.touch) #help .t{display:none}
+#best{font:700 15px Ox;color:var(--cy);margin-top:10px;min-height:18px}
+#ver{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font:600 13px Sa;color:var(--dim);pointer-events:auto;cursor:pointer}
+#chg{display:none;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:40px;max-width:420px;text-align:left;padding:10px 14px;font:500 13px/1.45 Sa;color:#c4ccd1}#chg.on{display:block}#chg b{color:var(--hz)}
+#over,#pause{background:rgba(6,9,12,.72)}
+#ovT{font:800 clamp(36px,7vw,72px)/1 Ox;letter-spacing:.04em;color:var(--red)}#ovS{display:flex;gap:28px;margin:22px 0 8px}#ovS div{font:600 13px Sa;color:var(--dim)}#ovS b{display:block;font:800 30px Ox;color:var(--txt)}
+#ovB{font:700 16px Ox;color:var(--cy);margin-bottom:20px}
+.tg{pointer-events:auto;font:600 15px Sa;color:var(--txt);background:#1b232a;border:1px solid var(--edge);padding:9px 18px;margin:4px;cursor:pointer}.tg.off{color:var(--dim);text-decoration:line-through}
+#load{position:fixed;inset:0;z-index:9;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .6s}#load.done{opacity:0;pointer-events:none}
+#load b{font:800 34px Ox;letter-spacing:.08em}#load b span{color:var(--hz)}#ld{width:220px;height:4px;background:#1d252c;margin-top:16px}#ldI{display:block;height:100%;width:0;background:var(--hz);transition:width .2s}
+html.showcase #title,html.showcase #bPause{display:none!important}
+@media (max-height:430px){#mech{width:200px;padding:6px 10px 7px}.ward{width:74px}#wards{gap:4px;padding:5px 8px}#wv{font-size:17px}#radar{display:none}.tb{width:62px;height:62px}#bMsl{width:74px;height:74px}#msgT{font-size:34px}}
+@media (max-aspect-ratio:1/1){#wards{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}.ward{width:76px}#boss{top:calc(max(10px,env(safe-area-inset-top)) + 140px);width:80vw}}
+</style></head>
+<body>
+<canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
+<div id="hud">
+  <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div class="bar" id="htw"><i id="htI"></i></div>
+    <div class="row"><span>Score <b id="sc">0</b></span><span>Collateral <b id="cl">0</b></span></div></div>
+  <div id="wards" class="plate"></div>
+  <div id="wave" class="plate"><div id="wv">Wave 1</div><small>Hostiles <b id="hs">0</b></small></div>
+  <div id="bPause" class="plate">II</div>
+  <canvas id="radar" width="220" height="220"></canvas>
+  <div id="boss" class="plate">WARLORD<div><i></i></div></div>
+  <div id="msg"><span id="msgT"></span><span id="msgS"></span></div><div id="float"></div>
+  <div id="wpn"><div class="w plate"><kbd>LMB</kbd><b>Lasers</b>Hold To Fire</div><div class="w plate" id="bMslD"><kbd>RMB</kbd><b>Missiles</b>14-Rocket Salvo</div><div class="w plate" id="bStrD"><kbd>Q</kbd><b>Artillery</b>At The Reticle</div><div class="w plate" id="bJmpD"><kbd>Space</kbd><b>Jump Jets</b>Leap And Slam</div></div>
+</div>
+<div id="ret"></div>
+<div id="touch"><div class="stk" id="stL"><i></i></div><div class="stk" id="stR"><i></i></div></div>
+<div id="tbtn"><div class="tb" id="bJmp"><span>Jump</span></div><div class="tb" id="bStr"><span>Artillery</span></div><div class="tb" id="bMsl"><span>Missiles</span></div></div>
+<div id="title" class="scr"><div id="logo">MECH <span>STORM</span></div><div id="tag">Hold The City. Fire Everything. Mind The Collateral.</div>
+  <button class="btn" id="bDeploy">Deploy</button><div id="best"></div>
+  <div id="help"><span class="k"><b>WASD</b> Walk · <b>Mouse</b> Aim · <b>Hold Left Click</b> Lasers · <b>Right Click</b> Missiles · <b>Q</b> Artillery · <b>Space</b> Jump Jets · <b>Esc</b> Pause</span>
+    <span class="t"><b>Left Thumb</b> Walk · <b>Right Thumb</b> Aim And Fire Lasers · Buttons For <b>Missiles</b>, <b>Artillery</b> And <b>Jump Jets</b></span><br>
+    Enemies go for the buildings. Every ward you keep standing scores at the end of a wave; every building you knock down yourself costs you.</div>
+  <div id="ver"></div><div id="chg" class="plate"></div></div>
+<div id="pause" class="scr"><div style="font:800 clamp(36px,7vw,72px)/1 Ox;letter-spacing:.04em">Paused</div><div style="margin:20px 0"><button class="tg" id="tgMus">Music</button><button class="tg" id="tgSfx">Sound</button></div>
+  <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bMenu">Main Menu</button><button class="btn alt" id="bQuit2">Quit</button></div>
+<div id="over" class="scr"><div id="ovT"></div><div id="ovS"></div><div id="ovB"></div><div><button class="btn" id="bAgain">Redeploy</button><button class="btn alt" id="bQuit">Quit</button></div></div>
+<div id="load"><b>MECH <span>STORM</span></b><div id="ld"><i id="ldI"></i></div></div>
+<script>document.getElementById('ver').onclick=function(){document.getElementById('chg').classList.toggle('on')}</script>
+<script type="module" src="src/game.js"></script>
+<script>window.JSS_CFG={slug:'mech-storm',title:'#title.on',orient:'landscape',uiSfx:true}</script>
+<!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
+     1) Showcase chip: always top-right, title screen only, studio site only.
+     2) Turn card: shows the instant the phone is the wrong way round, stays up until the screen has finished
+        resizing (Safari's toolbars settle a moment after the turn), then fades. The game resizes under the card,
+        so the flicker from the bottom of the screen and the jumpy hand-off to the first menu are hidden.
+     3) Menu sounds (uiSfx games): a real recorded click on buttons inside menu screens. -->
+<script>
+(function () {
+  var C = window.JSS_CFG || {}, SC = /showcase/.test(location.hash), onSite = /github\.io$|^localhost$|^127\./.test(location.hostname);
+  var col = getComputedStyle(document.documentElement).getPropertyValue('--jss-c').trim() || '#3fd0ff';
+  var st = document.createElement('style');
+  st.textContent =
+    '#jssBack{position:fixed;z-index:2147483001;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:none;align-items:center;gap:6px;height:32px;box-sizing:border-box;padding:0 13px 0 10px;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.78);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.35);text-decoration:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}' +
+    '#jssBack:active{background:rgba(63,208,255,.25)}' +
+    '#jssRot{position:fixed;inset:0;z-index:2147483002;display:none;place-items:center;background:radial-gradient(80% 60% at 50% 40%,#0c1830,#05060a 75%);text-align:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none;opacity:1;transition:opacity .4s ease}' +
+    '#jssRot.on{display:grid}#jssRot.fade{opacity:0;pointer-events:none}' +
+    '#jssRot .ph{width:70px;height:116px;border:4px solid #fff;border-radius:14px;margin:0 auto 26px;position:relative;box-shadow:0 0 24px ' + col + ';animation:jssTurnL 1.8s ease-in-out infinite}' +
+    '#jssRot.p .ph{animation-name:jssTurnP}' +
+    '#jssRot .ph::after{content:"";position:absolute;left:50%;bottom:7px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}' +
+    '@keyframes jssTurnL{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}' +
+    '@keyframes jssTurnP{0%,25%{transform:rotate(-90deg)}55%,85%{transform:rotate(0)}100%{transform:rotate(-90deg)}}' +
+    '#jssRot h3{margin:0;font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 0 14px ' + col + '}' +
+    '#jssRot p{margin:8px 0 0;color:#aab6c8;font-size:14px}' +
+    '#jssRot .rb{display:inline-flex;align-items:center;gap:8px;margin-top:28px;height:44px;padding:0 20px 0 16px;box-sizing:border-box;font:700 13px/1 system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.7);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.3);text-decoration:none;-webkit-tap-highlight-color:transparent}' +
+    '#jssRot .rb:active{background:rgba(63,208,255,.25)}' +
+    '@media (prefers-reduced-motion:reduce){#jssRot .ph{animation:none;transform:rotate(-90deg)}#jssRot.p .ph{transform:none}#jssRot{transition:none}}' +
+    (C.hideOwnTurn ? C.hideOwnTurn + '{display:none!important}' : '');
+  document.head.appendChild(st);
+  function boot() {
+    // ---- 1) Showcase chip ----
+    if (onSite && !SC && C.slug) {
+      var a = document.createElement('a'); a.id = 'jssBack'; a.href = '../showcase/#' + C.slug; a.setAttribute('aria-label', 'Back to the showcase');
+      a.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Showcase</span>';
+      a.addEventListener('click', function () { ui() });
+      document.body.appendChild(a);
+      setInterval(function () { var e = C.title && document.querySelector(C.title); var on = !!(e && e.getClientRects().length && !e.closest('.hide') && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0'); a.style.display = on && !rot.classList.contains('on') ? 'flex' : 'none' }, 300);
+    }
+    // ---- 2) Turn card ----
+    var DEV = Math.min(screen.width, screen.height) >= 600 ? 'iPad' : 'Phone';
+    var want = C.orient || 'landscape', rot = document.createElement('div'); rot.id = 'jssRot'; if (want === 'portrait') rot.className = 'p';
+    rot.innerHTML = want === 'portrait' ? '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Upright</h3><p>The game plays in portrait</p></div>' : '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Sideways</h3><p>The game plays in landscape</p></div>';
+    // a way out from the turn card: straight back to the showcase (studio site only)
+    if (onSite && C.slug) { var rb = document.createElement('a'); rb.className = 'rb'; rb.href = '../showcase/#' + C.slug; rb.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back To Showcase</span>'; rb.addEventListener('click', function () { ui() }); rot.firstChild.appendChild(rb) }
+    if (SC || C.noTurn) { rot = document.createElement('div'); rot.id = 'jssRotOff' } else document.body.appendChild(rot);
+    var coarse = window.matchMedia && matchMedia('(pointer:coarse)'), lastW = 0, lastH = 0, stableT = 0, settleRaf = 0, fadeT = 0;
+    function size() { var v = window.visualViewport; return [Math.round(v ? v.width : innerWidth), Math.round(v ? v.height : innerHeight)] }
+    function wrong() { if (!(coarse && coarse.matches)) return false; var s = size(); return want === 'portrait' ? s[0] > s[1] * .9 : s[1] > s[0] }
+    function settle() { // wait for the size to stop changing for 350 ms, then fade the card off
+      cancelAnimationFrame(settleRaf); stableT = performance.now();
+      (function tick() {
+        if (wrong()) return chk();
+        var s = size(); if (s[0] !== lastW || s[1] !== lastH) { lastW = s[0]; lastH = s[1]; stableT = performance.now() }
+        if (performance.now() - stableT < 350) { settleRaf = requestAnimationFrame(tick); return }
+        try { dispatchEvent(new Event('resize')) } catch (e) {} // one last resize at the final size, under the card
+        requestAnimationFrame(function () { rot.classList.add('fade'); clearTimeout(fadeT); fadeT = setTimeout(function () { if (!wrong()) { rot.classList.remove('on', 'fade'); document.documentElement.classList.remove('jss-turning') } }, 420) });
+      })();
+    }
+    function chk() {
+      if (!rot.parentNode) return;
+      if (wrong()) { cancelAnimationFrame(settleRaf); clearTimeout(fadeT); rot.classList.remove('fade'); rot.classList.add('on'); document.documentElement.classList.add('jss-turning') }
+      else if (rot.classList.contains('on') && !rot.classList.contains('fade')) settle();
+    }
+    chk();
+    addEventListener('resize', chk);
+    if (window.visualViewport) visualViewport.addEventListener('resize', chk);
+    try { screen.orientation.addEventListener('change', chk) } catch (e) {}
+    addEventListener('orientationchange', chk);
+    addEventListener('pointerdown', function () { try { screen.orientation.lock(want).catch(function () {}) } catch (e) {} }, { once: true });
+    // ---- 3) Menu sounds ----
+    if (C.uiSfx) document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button,.btn,[role=button],a[href]'); if (!b || b.id === 'jssBack' || b.disabled) return;
+      var scr = b.closest(C.uiIn || '.scr'); if (!scr) return; ui();
+    }, true);
+  }
+  // a real recorded UI click (from the studio sound library), played through a small pool so quick taps overlap
+  var CLICK = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tgwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAHAAAIKgA/Pz8/Pz8/Pz8/Pz8/P2BgYGBgYGBgYGBgYGBggICAgICAgICAgICAgICfn5+fn5+fn5+fn5+fn5+/v7+/v7+/v7+/v7+/v+Dg4ODg4ODg4ODg4ODg//////////////////8AAAAATGF2YzYwLjMxAAAAAAAAAAAAAAAAJAQZAAAAAAAACCo8LTz2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//tgxAAACMx/OPQTAAJgMy23MNACoMAAOWfMY3AoATGMbvf/8RF72iIjtERERBAmTu7u2IAMBk7uyadwQDEo7v5cP/BA5+cy4Pg+f+DgY//8uD4Pg+HwQ5cHw/qmlGYAwUQACDgcAAACqdDN/AVeSjt4fmF2KrGoTJ2Weoa0pb7KBhx7CDAAIDGAZxKDCD0CEIxTAoQxjzOTCgUCYOMFvj2GGHubqQeUwuY52KY9iOMLHqgmnNJTHoQB7kEpl4vF4Yxz+ugVvx7D6UB6yseqSRitq0Y9y1cnlMnuqdO///UnLUGdBv////9l37c9PHT878vTyoBkBJJECzKTZmQ7890dKhOZ//tixAiAD3FBTLmmgAHoJGx3GNAC2scguTXa70/+wUsCWDtMHgAyEKFwNzE143IgroAs6SXooj4RASZSSS/wpjw+BPjgc7S/4mqx2jMXS6XEtv/QGGEuEtLhsO00H1VX//SY2ScaUi6ik9Vf//5kWKiMCsWEv/+DKA0eArRcaVtFgjMgtFgrEYEAYDAAxwHx+weIFJYE80PdktuLim0SkSsngJig4VQAtBiAGIUSlvKBYE/C/ok8pFBn4BuAG4HAePjCDlDni8nr5cLxKRllwpsSZwljT+ymTL5fN0EzqaakP+XzpfLmXMwRTNEUzNTf/PH5fL589rPAOsQCAABqauwYkMiMAP/7YMQGAQ5stUqdh4AJw6BkYYSWiJj1V3RR/mwtNcF6nGn3BWsl9MmpfQjpE2wOYdWUN1muENJyTkV0NSZKysr1V4NULFeqGoa0f/JOTJrXWF0hy1utVyX1a9fa1rWqs1191XKyFeFBR3hQUFGwgp////0FcFHBQ3oKNxFEAhJyHo+5KVaE4CAEip9QhSTFQYCcXaopDEOwh+VHAIISBk7aPafcZmpNiCYr8itlQ2Nmz56YrBGU7kBipcuiIV2IwIEmDEO57sZSK/UlT5ulXOjnuztZKUS9bFoPYFpUokJitb4Gj6C1qdfc9NdmuqohAQAY/JXoOJKbgSofHaaIEgUl6Vgknv/7YMQLgA94zyENMNSB7Y8hxZeZkC04OIx4MJBAWRoCVesQRzNA7ImhgE4GavtJFpNXlJofQpVNSSVFZgFT7KgxkOSJdbFOrnb0SEovWlWCoaRyY2c3KzDt6PZ++bP3lXWwcBlBxgdHGg0vF+2p7s6bR/1hAd81dIeyAKtxeUjElTV4H1zqxByC3WbLBI/I9ILQyZKO798nl2qBNl2EKBh8tVjajZVWyNqEizDrzH+mlOoiOBQLkwWPAsDAOjXNC4da8GgMeQEhwiBUGQTcIWgqxy0mlhsVve0FUHQk9p4RKe13HP252rzteZ3aw1pWSuN1uWIk1UAAClQ3Qvf/DzYLG7ZBW//7YMQHgAqwUROgsGBKIDrcAaeJ+PkMtHKszfz24bEwoPAsl64SU75v/+5TfrwliIbpMaCq+KTBQSjG3GgoMGwiv1kpFzck0v/WadzjZs3/R//kd//z/67/8V/aZ4kkgS0NXeO+wURZ0Y0YCBqYqnr6uXypr96YARTyTH2dp4nYeMj3vv30j14dwsU/8hOv3z6SX/zPp5ycnj5ZpZnr18eXl80r3/vfNgIKCBxgQFBAWBAoMBBD/g/ggHgUGAgPwIeBQQIcH5oVvMZplZHWmFanQylYzo6pR6F7122lpRPwf//4NcZ/fqmW4oSYmWAhoRLOhoseLHQ7DTCwUBo9kSTTxY85Cv/7YsQQgAhgFv8ghEJxNJ1YSJCIuSruIu0q6IruWrdYezDTsJZ7rGFgMdLPrcy/EqrINaeihJYBLn5U4CR/h/J+T699W/0y/bgUEBRgX3v/SmAjcGC8eCHwKAgh4MBBDxgUYGD/6Qb/4FPxQud4o7X8Ku64CaG/81n9cb/Omm5DNghXHioUScmv+GQbz+YYjRfmhIXhJkI+FQo0LMPzs+N1ZVCiQwE4mGFbZj/YMalSDCgYNPEQ8hg0oFZV3vEpV0QiIkyIniKVGB3xEDQUPQ6WcaWVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+2DEQIPJlOqyIIRv4AcAQAGAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=', pool = [], pi = 0;
+  function ui() {
+    if (C.uiVol === 0) return;
+    try { if (!pool.length) for (var i = 0; i < 4; i++) { var au = new Audio(CLICK); au.preload = 'auto'; au.volume = C.uiVol || .55; pool.push(au) }
+      var s = pool[pi = (pi + 1) % pool.length]; s.currentTime = 0; var p = s.play(); if (p && p.catch) p.catch(function () {}) } catch (e) {}
+  }
+  window.jssUiClick = ui;
+  if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
+})();
+</script>
+<!-- /JSS-SHELL -->
+
+</body></html>

@@ -1,0 +1,103 @@
+// Mech Storm core: renderer, scene, camera, device tier, loaders, timers, small helpers.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+export { THREE };
+
+export const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
+export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
+export const SHOWCASE = /showcase/.test(location.hash);
+document.documentElement.classList.toggle('touch', TOUCH);
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+// the city: 4 x 4 blocks of 44 m, 20 m streets between them; the playfield ends at the ring road
+export const BLOCK = 44, ROAD = 20, PITCH = BLOCK + ROAD, ARENA = 2 * PITCH + 6;
+
+// ---------- renderer ----------
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.5 : 1.25);
+R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
+R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
+export const S = new THREE.Scene();
+export const FOG = 0x2a3442;
+S.background = new THREE.Color(FOG); S.fog = new THREE.FogExp2(FOG, 0.0042);
+export const cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 4, 900);
+export const draw = () => R.render(S, cam);
+export const VIEW = { h: 62, back: 44 };
+export function fitView() {
+  R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
+  // portrait sees the same width of street by pulling the camera back
+  const a = cam.aspect, k = a < 1 ? clamp(1.25 / a, 1, 2.1) : a < 1.5 ? 1.12 : 1;
+  VIEW.h = 50 * k; VIEW.back = 35 * k;
+  cam.updateProjectionMatrix();
+}
+addEventListener('resize', fitView); fitView();
+const PR_MIN = TOUCH ? 0.9 : 1;
+export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
+
+// ---------- game clock timers (never setTimeout for gameplay) ----------
+export const CLOCK = { t: 0 };
+const LATER = [];
+export const later = (dt, fn) => LATER.push({ at: CLOCK.t + dt, fn });
+export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].at <= CLOCK.t) { const f = LATER[i].fn; LATER.splice(i, 1); f() } }
+export const clearLater = () => LATER.length = 0;
+
+// ---------- loading (retries: Pages returns 503s while it publishes) ----------
+const GL = new GLTFLoader(); GL.setMeshoptDecoder(MeshoptDecoder);
+const TL = new THREE.TextureLoader();
+export const LOAD = { req: 0, done: 0, onProg: null };
+const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
+const retry = (f, p) => f(p).catch(() => new Promise(r => setTimeout(r, 900)).then(() => f(p))).catch(() => new Promise(r => setTimeout(r, 2500)).then(() => f(p + '?r=' + Date.now())));
+const FLOATIFY = ['position', 'normal', 'uv'];
+function prep(g) { g.scene.traverse(o => {
+  if (o.material) for (const m of [].concat(o.material)) { if (m.normalMap) { m.normalMap = null; m.needsUpdate = true } if (m.map) m.map.anisotropy = TOUCH ? 2 : 4 }
+  if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
+    const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
+    o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
+export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return prep(g) }, e => { LOAD.done++; prog(); throw e }) }
+export const opt = p => load(p).catch(e => { console.warn('optional asset skipped', p, e); return null });
+export function tex(n, rep = [1, 1]) {
+  LOAD.req++;
+  const t = TL.load('assets/tex/' + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 4 : 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
+export const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })();
+
+// wrap a loaded model so its feet sit on y = 0, centred, scaled to a height (or a length), facing +Z
+export function fit(obj, { h, len, yaw = 0 } = {}) {
+  const wrap = new THREE.Group(), inner = new THREE.Group(); inner.add(obj); wrap.add(inner);
+  obj.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(obj), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const s = h ? h / sz.y : len / Math.max(sz.x, sz.z);
+  obj.position.sub(new THREE.Vector3(c.x, b.min.y, c.z));
+  inner.scale.setScalar(s); inner.rotation.y = yaw;
+  wrap.userData.size = sz.multiplyScalar(s);
+  return wrap;
+}
+
+// ---------- shared scratch ----------
+export const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+
+// ---------- camera: high three-quarter view that leads your aim, trauma shake, hit-stop ----------
+export const CAM = { x: 0, z: 0, trauma: 0, stop: 0, motion: 1, orbit: 0, title: false };
+export const shake = k => CAM.trauma = Math.min(1, CAM.trauma + k * CAM.motion);
+export const hitStop = s => CAM.stop = Math.max(CAM.stop, s);
+export function stepCam(dt, px, pz, ax, az) {
+  if (CAM.title) { // slow drift over the city for the title screen
+    CAM.orbit += dt * 0.05; const r = 150; cam.position.set(Math.sin(CAM.orbit) * r, 95, Math.cos(CAM.orbit) * r); cam.lookAt(0, 0, 0); CAM.x = 0; CAM.z = 0; return }
+  const tx = px + ax * 7, tz = pz + az * 4, k = 1 - Math.exp(-dt * 5);
+  CAM.x += (tx - CAM.x) * k; CAM.z += (tz - CAM.z) * k;
+  CAM.trauma = Math.max(0, CAM.trauma - dt * 1.4);
+  const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 29;
+  const sx = s * 2.2 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sz = s * 2.2 * (Math.cos(t * 1.7) + Math.sin(t * 3.7) * 0.5);
+  const x = clamp(CAM.x, -ARENA + 20, ARENA - 20) + sx, z = clamp(CAM.z, -ARENA + 14, ARENA - 24) + sz;
+  cam.position.set(x, VIEW.h, z + VIEW.back); cam.lookAt(x, 0, z - 2);
+  cam.rotation.z += s * 0.018 * Math.sin(t * 2.3);
+}
