@@ -1,5 +1,10 @@
 # Mech Storm Changelog
 
+## 0.3.3 (Dec 16, 2026)
+- Fills the whole iPhone screen when played from the Home Screen. Newer iOS left a black strip along the bottom that could hide bottom buttons; the game now stretches to the full screen height (the fix Storm Talon got on Dec 13, now in every studio game).
+- After turning the phone, full-screen layers no longer keep the height from the other way round (which pushed menus and the turn card's message off the screen).
+- The Turn Your Phone card clears promptly after you turn the phone, and looks again once the turn settles, so it can't hang around when iOS reports the old screen size for a moment.
+
 ## 0.3.2 (Dec 15, 2026)
 - Faster download: the city buildings and STORM-7 now ship compressed (Draco), 3D models 24.8 MB → 14.9 MB. They look the same: every changed model was rendered before and after and compared, with no visible difference. Graphics memory is unchanged.
 

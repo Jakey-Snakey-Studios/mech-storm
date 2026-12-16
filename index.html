@@ -2,44 +2,49 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script>
-/* Jakey Snakey: iOS 26 Home Screen fix. Installed web apps report a viewport that stops short of the
-   bottom of the screen (a dark band, panels cut off). When running from the Home Screen, measure the real
-   screen height (100lvh) and stretch the full-screen layers and window.innerHeight to it. */
-(function () {
-  var sa = (window.navigator.standalone === true) || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches));
+(function () { /* JSS-FIT v3 (Jakey Snakey Studios, Dec 16 2026). Home Screen fit: iOS gives installed web apps a viewport
+     that stops short of the bottom of the screen (a black strip, bottom buttons cut off). When running from the Home Screen,
+     find the real screen height and stretch window.innerHeight, html/body and every full-screen layer to it.
+     v3: newer iOS reports 100lvh just as short, so fall back to the screen itself (Storm Talon fix, Dec 13, now in every game);
+     layers go back to normal when the gap goes away (turning the phone left them the old height, off the screen);
+     full-screen layers added inside the game (menus, overlays) are stretched too; re-checks after a turn settles. */
+  var sa = navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches));
   if (!sa) return;
   var de = document.documentElement, pr = document.createElement('div');
   pr.style.cssText = 'position:absolute;left:-9px;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
   de.appendChild(pr);
   var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
   var raw = function () { return d && d.get ? d.get.call(window) : de.clientHeight };
-  var H = 0;
-  function measure() {
-    var ih = raw(), p = pr.offsetHeight, land = innerWidth > ih, sh = Math.max(screen.width, screen.height), sw = Math.min(screen.width, screen.height), cap = (land ? sw : sh) + 2;
-    H = (p > ih + 16 && p - ih < 160 && p <= cap) ? p : 0; return H;
-  }
+  var H = 0, st = document.createElement('style'); de.appendChild(st);
+  function measure() { // cheap; the page is only touched when the answer actually changes
+    var sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+    var w = window.innerWidth, ih = raw(), p = pr.offsetHeight, cap = (w > ih ? sw : sh) + 2;
+    var h = (p > ih + 16 && p - ih < 160 && p <= cap) ? p : 0;
+    if (!h) { var s = cap - 2; if (s > ih + 16 && s - ih < 160) h = s } // 100lvh is short too: use the screen itself
+    if (h === H) return false; H = h; return true }
   try { Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return H || raw() } }) } catch (e) {}
-  var st = document.createElement('style'); de.appendChild(st);
-  function apply() {
-    measure();
-    st.textContent = H ? 'html,body{height:' + H + 'px!important;min-height:' + H + 'px}' : '';
-    if (!document.body) return;
-    var all = document.body.querySelectorAll('*');
-    for (var i = 0; i < all.length; i++) { var el = all[i], c;
-      if (el.dataset.jssFit) { el.style.height = H ? H + 'px' : ''; el.style.bottom = H ? 'auto' : ''; continue }
-      c = getComputedStyle(el); if (c.position !== 'fixed' || c.top !== '0px' || c.bottom !== '0px') continue;
-      el.dataset.jssFit = 1; if (H) { el.style.height = H + 'px'; el.style.bottom = 'auto' } }
-  }
-  var tm = 0, later = function () { clearTimeout(tm); tm = setTimeout(apply, 60) };
+  function fit(el) { var c; if (el.dataset.jssFit) { el.style.height = H ? H + 'px' : ''; el.style.bottom = H ? 'auto' : ''; return }
+    if (!H) return; c = getComputedStyle(el); if (c.position !== 'fixed' || c.top !== '0px' || c.bottom !== '0px') return;
+    el.dataset.jssFit = 1; el.style.height = H + 'px'; el.style.bottom = 'auto' }
+  function all() { st.textContent = H ? 'html,body{height:' + H + 'px!important;min-height:' + H + 'px}' : '';
+    if (!document.body) return; var a = document.body.querySelectorAll(H ? '*' : '[data-jss-fit]'); for (var i = 0; i < a.length; i++) fit(a[i]) }
+  var pend = [], raf = 0;
+  function added(ms) { if (!H) return; for (var i = 0; i < ms.length; i++) for (var n = ms[i].addedNodes, k = 0; k < n.length; k++) if (n[k].nodeType === 1) pend.push(n[k]);
+    if (pend.length && !raf) raf = requestAnimationFrame(function () { raf = 0; var p = pend; pend = [];
+      for (var i = 0; i < p.length; i++) if (p[i].isConnected) { fit(p[i]); var q = p[i].children.length ? p[i].querySelectorAll('*') : []; if (q.length < 400) for (var j = 0; j < q.length; j++) fit(q[j]) } }) }
+  function check() { if (measure()) all() }
+  function soon() { check(); setTimeout(check, 300); setTimeout(check, 900) }
   measure();
-  addEventListener('DOMContentLoaded', function () { apply(); try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }) } catch (e) {} });
-  addEventListener('load', apply); addEventListener('resize', function () { measure(); later() }); addEventListener('orientationchange', function () { setTimeout(apply, 250) });
+  addEventListener('DOMContentLoaded', function () { all(); try { new MutationObserver(added).observe(document.body, { childList: true, subtree: true }) } catch (e) {} });
+  addEventListener('load', function () { check(); all(); setTimeout(check, 400); setTimeout(check, 1200) });
+  addEventListener('resize', check); addEventListener('orientationchange', soon); addEventListener('pageshow', soon);
+  if (window.visualViewport) visualViewport.addEventListener('resize', check);
 })();
 </script>
 <title>Mech Storm</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Mech Storm"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.3.2","./src/city.js":"./src/city.js?v=0.3.2","./src/core.js":"./src/core.js?v=0.3.2","./src/fx.js":"./src/fx.js?v=0.3.2","./src/game.js":"./src/game.js?v=0.3.2","./src/units.js":"./src/units.js?v=0.3.2","./src/walker.js":"./src/walker.js?v=0.3.2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.3.3","./src/city.js":"./src/city.js?v=0.3.3","./src/core.js":"./src/core.js?v=0.3.3","./src/fx.js":"./src/fx.js?v=0.3.3","./src/game.js":"./src/game.js?v=0.3.3","./src/units.js":"./src/units.js?v=0.3.3","./src/walker.js":"./src/walker.js?v=0.3.3"}}</script>
 <style>
 /* Mech Storm: a mech cockpit read-out. Gunmetal plates, hazard orange for your systems, laser cyan for your fire,
    signal red for hostiles, ward green for the city. Fonts: Oxanium (display) + Saira Semi Condensed (interface). */
@@ -162,7 +167,7 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="over" class="scr"><div id="ovT"></div><div id="ovS"></div><div id="ovB"></div><div><button class="btn" id="bAgain">Redeploy</button><button class="btn alt" id="bQuit">Quit</button></div></div>
 <div id="load"><b>MECH <span>STORM</span></b><div id="ld"><i id="ldI"></i></div></div>
 <script>document.getElementById('ver').onclick=function(){document.getElementById('chg').classList.toggle('on')}</script>
-<script type="module" src="src/game.js?v=0.3.2"></script>
+<script type="module" src="src/game.js?v=0.3.3"></script>
 <script>window.JSS_CFG={slug:'mech-storm',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
@@ -208,29 +213,29 @@ html.showcase #title,html.showcase #bPause{display:none!important}
     // a way out from the turn card: straight back to the showcase (studio site only)
     if (onSite && C.slug) { var rb = document.createElement('a'); rb.className = 'rb'; rb.href = '../showcase/#' + C.slug; rb.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back To Showcase</span>'; rb.addEventListener('click', function () { ui() }); rot.firstChild.appendChild(rb) }
     if (SC || C.noTurn) { rot = document.createElement('div'); rot.id = 'jssRotOff' } else document.body.appendChild(rot);
-    var coarse = window.matchMedia && matchMedia('(pointer:coarse)'), lastW = 0, lastH = 0, stableT = 0, settleRaf = 0, fadeT = 0;
+    var coarse = window.matchMedia && matchMedia('(pointer:coarse)'), lastW = 0, lastH = 0, stableT = 0, settleRaf = 0, fadeT = 0, settling = false;
     function size() { var v = window.visualViewport; return [Math.round(v ? v.width : innerWidth), Math.round(v ? v.height : innerHeight)] }
     function wrong() { if (!(coarse && coarse.matches)) return false; var s = size(); return want === 'portrait' ? s[0] > s[1] * .9 : s[1] > s[0] }
     function settle() { // wait for the size to stop changing for 350 ms, then fade the card off
-      cancelAnimationFrame(settleRaf); stableT = performance.now();
+      if (settling) return; settling = true; cancelAnimationFrame(settleRaf); stableT = performance.now(); // already waiting: don't restart the wait
       (function tick() {
-        if (wrong()) return chk();
+        if (wrong()) { settling = false; return chk() }
         var s = size(); if (s[0] !== lastW || s[1] !== lastH) { lastW = s[0]; lastH = s[1]; stableT = performance.now() }
         if (performance.now() - stableT < 350) { settleRaf = requestAnimationFrame(tick); return }
         try { dispatchEvent(new Event('resize')) } catch (e) {} // one last resize at the final size, under the card
-        requestAnimationFrame(function () { rot.classList.add('fade'); clearTimeout(fadeT); fadeT = setTimeout(function () { if (!wrong()) { rot.classList.remove('on', 'fade'); document.documentElement.classList.remove('jss-turning') } }, 420) });
+        requestAnimationFrame(function () { rot.classList.add('fade'); settling = false; clearTimeout(fadeT); fadeT = setTimeout(function () { if (!wrong()) { rot.classList.remove('on', 'fade'); document.documentElement.classList.remove('jss-turning') } }, 420) });
       })();
     }
     function chk() {
       if (!rot.parentNode) return;
-      if (wrong()) { cancelAnimationFrame(settleRaf); clearTimeout(fadeT); rot.classList.remove('fade'); rot.classList.add('on'); document.documentElement.classList.add('jss-turning') }
+      if (wrong()) { cancelAnimationFrame(settleRaf); settling = false; clearTimeout(fadeT); rot.classList.remove('fade'); rot.classList.add('on'); document.documentElement.classList.add('jss-turning') }
       else if (rot.classList.contains('on') && !rot.classList.contains('fade')) settle();
     }
     chk();
     addEventListener('resize', chk);
     if (window.visualViewport) visualViewport.addEventListener('resize', chk);
     try { screen.orientation.addEventListener('change', chk) } catch (e) {}
-    addEventListener('orientationchange', chk);
+    addEventListener('orientationchange', function () { chk(); setTimeout(chk, 300); setTimeout(chk, 900) }); // iOS can report the old size at the turn: look again once it settles
     addEventListener('pointerdown', function () { try { screen.orientation.lock(want).catch(function () {}) } catch (e) {} }, { once: true });
     // ---- 3) Menu sounds ----
     if (C.uiSfx) document.addEventListener('click', function (e) {
