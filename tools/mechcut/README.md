@@ -1,14 +1,28 @@
 # Mech Cut Pipeline
 
-Turns a Meshy text-to-3D mech into the rigid parts `src/walker.js` drives.
+Turns a Meshy text-to-3D mech into the rigid parts `src/walker.js` drives (Raider, Striker, Elite, Warlord since 0.4.0).
 
-1. `cut.py` (Blender 5.3 as a Python module, `pip install bpy`): welds, decimates (~0.9% of Meshy's 5M triangles),
-   puts the soles on y=0, cuts along flat planes into pelvis, torso, thighL/R, shinL/R, footL/R, plus armL/armR
-   parented to the torso (for recoil), each with its origin on its joint. Joint spots (`J`) and cut heights are per mech:
-   find them from front/side orthographic renders and height slices of the vertices.
-   Run: `python -c "import sys;sys.argv=['x','raw.glb','parts.glb','0.009'];exec(open('cut.py').read())"`
-   (run as a script with `--` arguments, the bpy module crashes on a logging double-init).
-2. `pack.mjs` (glTF-Transform): double-sided material (cut edges are open), WebP textures, meshopt.
-   `node pack.mjs parts.glb out.glb 1024`
+## Steps
+1. **Generate** in Meshy: text-to-3D preview (20 credits), then refine (10 credits). Prompt for a neutral pose facing
+   forward, legs apart, arms held away from the torso, two-segment legs with forward-bending knees. Enemy texture
+   prompt: black and dark charcoal armour with blood red accents and red glowing visor and vents.
+2. **Measure** the joints. Plot the vertices (front view, side view of one leg, top view) with the soles on y=0,
+   and read hip, knee and ankle heights and the waist and arm boundaries. Coordinates are glTF: x right (L = +x),
+   y up, z forward.
+3. **Write the settings** in `mechs.json`: triangle budget, joint spots (`pelvis`, `torso`, and the +x side of
+   `thigh`, `shin`, `foot`, `arm`) and cut planes (`torso_y`, `leg_top`, `knee_y`, `ankle_y`, `arm_x`, `arm_y0..1`,
+   `side_x`, `crotch_x`).
+4. **Cut** with Blender 5.3 as a Python module (`pip install bpy`). The script welds, decimates, puts the soles on y=0,
+   cuts along flat planes and exports each part as an empty joint node holding its mesh, with `armL`/`armR` under
+   the torso for recoil:
+   `python -c "import sys;sys.argv=['x','raw.glb','parts.glb','mechs.json','raider'];exec(open('cut.py').read())"`
+   (Running it as a script with `--` arguments crashes the bpy module on a logging double-init.)
+5. **Pack** with glTF-Transform: `node pack.mjs parts.glb out.glb 1024` (512 for small mechs). This makes the
+   material double-sided (cut edges are open), converts textures to WebP and compresses the meshes with meshopt.
 
-Warlord style frame: Meshy preview 01a28ab4-4568-7564-bb76-ebd9c1b1f309, refine 01a28ab5-4a0c-7608-b4b3-6aee04f1adeb (30 credits).
+## Gotcha
+Meshopt quantization moves a mesh node's origin to its centre. That is why every part is an empty joint node with
+the mesh as its child. A bare mesh node would put the walker's joints in the wrong place, and the legs come apart
+mid-step.
+
+Budgets (0.4.0): Raider 8k triangles, Striker 12k, Elite 16k, Warlord 30k.
