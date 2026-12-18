@@ -1,5 +1,15 @@
 # Mech Storm Changelog
 
+## 0.4.0 (Dec 18, 2026) Our Own Enemy Mechs
+- A new enemy force made for Mech Storm (Meshy, cut into walking parts in Blender), in black and blood red so it never looks like your orange STORM-7:
+  - Raider: light and quick, twin forearm autocannons and a small missile pod.
+  - Striker: two big shoulder rocket boxes and forearm rocket tubes.
+  - Elite: spiked heavy armour, a siege cannon over the shoulder and arm blasters.
+  - Warlord (boss): gatling arm, plasma cannon arm and twin missile racks.
+- They walk the way STORM-7 does: each foot plants and stays put, the legs follow the movement and the torso turns to aim at you. Their gun arms kick back when they fire; big ones shake the ground as they step.
+- Wrecks slump forward and burn instead of freezing in place.
+- Same download size as the old enemy models (about 2.8 MB for all four).
+
 ## 0.3.3 (Dec 16, 2026)
 - Fills the whole iPhone screen when played from the Home Screen. Newer iOS left a black strip along the bottom that could hide bottom buttons; the game now stretches to the full screen height (the fix Storm Talon got on Dec 13, now in every studio game).
 - After turning the phone, full-screen layers no longer keep the height from the other way round (which pushed menus and the turn card's message off the screen).

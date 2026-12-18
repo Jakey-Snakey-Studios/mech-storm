@@ -9,21 +9,27 @@ import { buildRig, stepWalker, kickTorso, resetWalker } from './walker.js';
 
 const MOD = {};
 const KIND = {
-  raider: { f: 'leela', h: 6.2, hp: 70, sp: 10, r: 2.2, wpn: 'bolt', dmg: 9, cd: 1.0, range: 46, score: 100, rig: true, boom: 0.8 },
-  striker: { f: 'mike', h: 8.5, hp: 170, sp: 7, r: 2.8, wpn: 'rockets', dmg: 22, cd: 4.2, range: 62, score: 250, rig: true, boom: 1.1 },
+  raider: { f: 'raider', walk: true, h: 6.2, hp: 70, sp: 10, r: 2.2, wpn: 'bolt', dmg: 9, cd: 1.0, range: 46, score: 100, boom: 0.8 },
+  striker: { f: 'striker', walk: true, h: 8.5, hp: 170, sp: 7, r: 2.8, wpn: 'rockets', dmg: 22, cd: 4.2, range: 62, score: 250, boom: 1.1 },
   tank: { f: 'tank-light', len: 9, hp: 130, sp: 12, r: 3.6, wpn: 'shell', dmg: 26, cd: 2.2, range: 56, score: 200, boom: 1.1 },
   heavy: { f: 'tank-heavy', len: 13, hp: 340, sp: 5.5, r: 5.2, wpn: 'shell', dmg: 55, cd: 3.0, range: 62, score: 450, boom: 1.6, big: true },
   gunship: { f: 'gunship', len: 17, hp: 200, sp: 17, r: 6, wpn: 'gun', dmg: 5, cd: 2.6, range: 52, score: 400, fly: 24, boom: 1.4 },
   dropship: { f: 'dropship', len: 22, hp: 380, sp: 20, r: 8, wpn: null, score: 500, fly: 30, boom: 1.8 },
-  elite: { f: 'ngen', h: 11.5, hp: 650, sp: 5.5, r: 3.6, wpn: 'beam', dmg: 34, cd: 5, range: 58, score: 900, boom: 1.6, big: true },
-  boss: { f: 'boss', h: 19, hp: 4200, sp: 4.2, r: 7, wpn: 'boss', dmg: 40, cd: 3, range: 70, score: 6000, boom: 3, big: true },
+  elite: { f: 'elite', walk: true, h: 11.5, hp: 650, sp: 5.5, r: 3.6, wpn: 'beam', dmg: 34, cd: 5, range: 58, score: 900, boom: 1.6, big: true },
+  boss: { f: 'warlord', walk: true, h: 19, hp: 4200, sp: 4.2, r: 7, wpn: 'boss', dmg: 40, cd: 3, range: 70, score: 6000, boom: 3, big: true },
 };
 export const U = { list: [], shots: [], missiles: [], strikes: [], bolts: [], crates: [], kills: 0, score: 0 };
 const WRECK = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1 });
 
 export async function loadUnits() {
-  const names = ['storm7', 'leela', 'mike', 'tank-light', 'tank-heavy', 'gunship', 'dropship', 'ngen', 'boss'];
+  const names = ['storm7', 'raider', 'striker', 'tank-light', 'tank-heavy', 'gunship', 'dropship', 'elite', 'warlord'];
   await Promise.all(names.map(n => load('assets/m/' + n + '.glb').then(g => { MOD[n] = g; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } }) })));
+}
+// our own mechs (raider, striker, elite, warlord): rigid parts on walker.js, like STORM-7; arms kick back when they fire
+function makeWalker(f, h) {
+  const W = buildRig(MOD[f].scene), g = fit(W.rig, { h }); S.add(g); W.scale = g.children[0].scale.x;
+  W.arms = ['armL', 'armR'].map(n => W.torso.getObjectByName(n)).filter(Boolean).map(a => ({ a, z: a.position.z }));
+  return { g, mixer: null, acts: {}, torso: null, cur: null, W };
 }
 function makeModel(f, o) {
   const src = MOD[f]; const rigged = src.animations.length > 0;
@@ -311,10 +317,10 @@ export function hurtPlayer(d, x, z) {
 
 // ================= enemies =================
 export function spawnEnemy(kind, x, z, o = {}) {
-  const k = KIND[kind], m = makeModel(k.f, k.h ? { h: k.h } : { len: k.len });
+  const k = KIND[kind], m = k.walk ? makeWalker(k.f, k.h) : makeModel(k.f, k.h ? { h: k.h } : { len: k.len });
   const e = { kind, k, m, g: m.g, x, z, vx: 0, vz: 0, yaw: Math.atan2(-x, -z), hp: k.hp * (o.hpK || 1), max: k.hp * (o.hpK || 1), r: k.r, alive: true,
     hh: k.h || m.g.userData.size.y, fly: k.fly ? k.fly + 30 : 0, cd: rnd(1, k.cd || 2), side: Math.random() < 0.5 ? -1 : 1, aggro: 0, ward: o.ward ?? wardOf(-x, -z),
-    tb: null, kx: 0, kz: 0, bob: rnd(0, 6), deadT: 0, cargo: o.cargo || 0, leave: false, hunt: !!o.hunt, beamT: 0, burst: 0, phase: 0, orbit: rnd(0, 6) };
+    tb: null, kx: 0, kz: 0, bob: rnd(0, 6), deadT: 0, recoil: 0, spd0: 0, cargo: o.cargo || 0, leave: false, hunt: !!o.hunt, beamT: 0, burst: 0, phase: 0, orbit: rnd(0, 6) };
   e.g.position.set(x, e.fly, z); e.g.rotation.y = e.yaw;
   if (k.rig) play(e, 'Walk', 0, 1.2);
   U.list.push(e); return e;
@@ -354,6 +360,7 @@ export function stepEnemies(dt) {
       if (e.fly) { e.vy -= 20 * dt; e.fly = Math.max(0, e.fly + e.vy * dt); e.g.rotation.z += e.spin * dt; e.g.position.y = e.fly; trail(e.x, e.fly + 2, e.z, 1.6, [1, 0.5, 0.2]);
         if (e.fly <= 0 && !e.crashed) { e.crashed = true; explosion(e.x, 1, e.z, e.k.boom * 1.2); splashCity(e.x, 2, e.z, 12, 200, false) } }
       else e.g.position.y = -Math.max(0, e.deadT - 2) * 1.5;
+      if (e.m.W) { const W = e.m.W; W.hips.position.y = W.hip0.y - Math.min(0.22, e.deadT * 0.3); W.torso.rotation.x = Math.min(0.55, e.deadT * 0.8); W.hips.rotation.z = Math.min(0.2, e.deadT * 0.25) * e.side }
       if (e.deadT < 4 && Math.random() < dt * 8) FX.fire.add({ x: e.x + rnd(-1, 1), y: (e.fly || 0) + e.hh * 0.4, z: e.z + rnd(-1, 1), vy: 3, life: 0.6, s0: 2, s1: 3, c: [1, 0.6, 0.3], a0: 0.9, a1: 0 });
       if (e.deadT > 5.5) { S.remove(e.g); U.list.splice(i, 1) } continue }
     if (e.stun > 0) { e.stun -= dt; e.vx *= 0.8; e.vz *= 0.8; if (Math.random() < dt * 10) sparks(e.x + rnd(-2, 2), (e.fly || 0) + e.hh * rnd(0.3, 0.9), e.z + rnd(-2, 2), 3, [0.5, 0.7, 1], 8, 0.4); e.g.position.set(e.x, e.fly, e.z); continue }
@@ -377,6 +384,10 @@ export function stepEnemies(dt) {
     e.yaw += angDiff(e.yaw, want) * (1 - Math.exp(-dt * (e.k.big ? 2 : 5)));
     e.g.position.set(e.x, e.fly, e.z); e.g.rotation.y = e.yaw;
     if (e.fly) { e.g.rotation.z = clamp(-angDiff(e.yaw, want) * 0.8, -0.4, 0.4); e.g.position.y += Math.sin(CLOCK.t * 1.7 + e.bob) * 0.6 }
+    else if (e.m.W) { // our mechs: legs follow the movement, the torso turns toward the target
+      const W = e.m.W, legLen = e.k.h * 0.5, stepLen = Math.min(legLen * 1.5, Math.max(e.k.h * 0.48, e.k.sp * 0.55)), aimTw = clamp(angDiff(e.yaw, Math.atan2(tx - e.x, tz - e.z)), -1.1, 1.1);
+      stepWalker(W, dt, { speed: spd, scale: W.scale, stepLen, airborne: false, accel: (spd - e.spd0) / Math.max(dt, 1e-3), onStep: (s, x, z) => efootfall(e, x, z) }, aimTw); e.spd0 = spd;
+      e.recoil *= Math.exp(-dt * 9); for (const r of W.arms) r.a.position.z = r.z - e.recoil * 0.06 }
     else if (!e.k.rig) { // static walkers and tanks: bob and rock with the stride
       e.bob += dt * spd * (e.k.h ? 0.9 : 0.6); if (e.k.h) { e.g.position.y = Math.abs(Math.sin(e.bob)) * 0.5; e.g.rotation.z = Math.sin(e.bob) * 0.035;
         if (spd > 1 && Math.sin(e.bob) * Math.sin(e.bob - dt * spd * 0.9) < 0) { shake(e.kind === 'boss' ? 0.12 : 0.03); dust(e.x, e.z, e.kind === 'boss' ? 1.6 : 0.8); if (e.kind === 'boss') snd('sub', { vol: 0.4, x: e.x, z: e.z, gap: 0.3 }) } }
@@ -389,9 +400,16 @@ export function stepEnemies(dt) {
     if (e.burst > 0) stepBurst(e, dt, tx, ty, tz, tb);
   }
 }
+function efootfall(e, x, z) {
+  const d = Math.hypot(P.x - x, P.z - z); if (d > 90) return;
+  dust(x, z, e.k.h / 13 * 0.8);
+  if (e.k.big) { shake((e.kind === 'boss' ? 0.14 : 0.05) * Math.max(0, 1 - d / 90)); snd(e.kind === 'boss' ? 'sub' : 'steps', { vol: e.kind === 'boss' ? 0.45 : 0.25, x, z, gap: 0.2, rate: 0.7 }) }
+}
+// fire kick: arm recoil and a small torso jolt for our mechs
+function kick(e, k = 1) { if (e.m.W) { e.recoil = Math.min(1.4, e.recoil + k); kickTorso(e.m.W, 0.03 * k) } }
 function muzzleAt(e, up = 0.6, fwd = 0.5) { const s = Math.sin(e.yaw), c = Math.cos(e.yaw), f = e.r * fwd; return [e.x + s * f, (e.fly || 0) + e.hh * up, e.z + c * f] }
 function enemyFire(e, tx, ty, tz, tb, toPlayer) {
-  const k = e.k; e.cd = k.cd * rnd(0.85, 1.2) * (toPlayer ? 1 : 1.4);
+  const k = e.k; e.cd = k.cd * rnd(0.85, 1.2) * (toPlayer ? 1 : 1.4); kick(e, k.wpn === 'boss' ? 1.2 : 1);
   const lead = toPlayer ? 0.25 : 0; tx += P.vx * lead * (toPlayer ? 1 : 0); tz += P.vz * lead * (toPlayer ? 1 : 0);
   if (k.wpn === 'bolt') { const [x, y, z] = muzzleAt(e, 0.7, 0.6); shot('bolt', x, y, z, tx + rnd(-2, 2), ty, tz + rnd(-2, 2), 120, k.dmg); later(0.16, () => e.alive && shot('bolt', ...muzzleAt(e, 0.7, 0.6), tx + rnd(-2, 2), ty, tz + rnd(-2, 2), 120, k.dmg));
     muzzle(x, y, z, [1, 0.3, 0.2], 0.7); snd('droidgun', { vol: 0.3, x, z, gap: 0.08, max: 3 }) }
@@ -410,9 +428,9 @@ function stepBurst(e, dt, tx, ty, tz, tb) {
   if (e.burstK === 'rocket') { e.burstT = e.kind === 'boss' ? 0.09 : 0.18; const side = e.burst & 1 ? 1 : -1, s = Math.sin(e.yaw), c = Math.cos(e.yaw);
     const x = e.x + c * side * e.r * 0.6, y = (e.fly || 0) + e.hh * 0.85, z = e.z - s * side * e.r * 0.6;
     U.missiles.push({ x, y, z, vx: s * 10 + rnd(-4, 4), vy: rnd(10, 16), vz: c * 10 + rnd(-4, 4), t: null, gx: tx + rnd(-5, 5), gz: tz + rnd(-5, 5), age: 0, sp: 22, mine: false, dmg: e.kind === 'boss' ? 45 : e.k.dmg });
-    muzzle(x, y, z, [1, 0.4, 0.25], 0.8); snd('whoosh', { vol: 0.3, rate: 1.4, x, z, gap: 0.05, dur: 0.8 }) }
+    kick(e, 0.3); muzzle(x, y, z, [1, 0.4, 0.25], 0.8); snd('whoosh', { vol: 0.3, rate: 1.4, x, z, gap: 0.05, dur: 0.8 }) }
   else { e.burstT = 0.07; const [x, y, z] = muzzleAt(e, e.fly ? 0.2 : 0.65, 0.8); shot('gun', x, y, z, tx + rnd(-3, 3), ty, tz + rnd(-3, 3), 160, e.kind === 'boss' ? 9 : e.k.dmg);
-    muzzle(x, y, z, [1, 0.6, 0.3], 0.6); if (e.burst % 3 === 0) snd('droidgun', { vol: 0.25, rate: 1.4, x, z, gap: 0.05, max: 3 }) }
+    kick(e, 0.25); muzzle(x, y, z, [1, 0.6, 0.3], 0.6); if (e.burst % 3 === 0) snd('droidgun', { vol: 0.25, rate: 1.4, x, z, gap: 0.05, max: 3 }) }
   e.burst--;
 }
 // red heavy laser: a thin aiming line while it charges, then a wide beam that drags toward you
