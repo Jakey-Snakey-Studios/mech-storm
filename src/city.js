@@ -1,8 +1,10 @@
 // The city: streets, block pads, destructible buildings grouped into four wards, a skyline beyond the ring road.
-// Buildings take damage, catch fire below 60 %, and below 0 come down in a dust wall and leave rubble.
+// Buildings take damage, catch fire below 60 %, lose chunks to heavy hits (smash.js), and below 0 break apart,
+// topple away from the last hit and leave rubble.
 import { THREE, S, TOUCH, PHONE, rnd, clamp, load, opt, tex, fit, BLOCK, ROAD, PITCH, ARENA, shake } from './core.js';
 import { FX, collapseFX, burn, explosion, dust } from './fx.js';
 import { snd } from './audio.js';
+import { smashHit, smashCollapse, stepSmash, dropSmash, prewarm } from './smash.js';
 
 export const WARDS = [
   { name: 'Old Quarter', hp: 1, max: 0, cur: 0, lost: false },
@@ -88,7 +90,7 @@ function place(kind, x, z, yaw, lotW, lotD, ward, solid = true) {
   if (!solid) return g;
   const h = bx.max.y, max = 500 + h * 38 + (bx.max.x - bx.min.x) * (bx.max.z - bx.min.z) * 0.6;
   const b = { g, kind, x0: bx.min.x, x1: bx.max.x, z0: bx.min.z, z1: bx.max.z, cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, w: bx.max.x - bx.min.x, d: bx.max.z - bx.min.z, h,
-    hp: max, max, ward, mats, op: 1, alive: true, fall: -1, fires: [], tilt: [rnd(-1, 1), rnd(-1, 1)], hitT: 0 };
+    hp: max, max, ward, mats, op: 1, alive: true, fall: -1, fires: [], tilt: [rnd(-1, 1), rnd(-1, 1)], hitT: 0, src, hW: c.h * k, lastHit: null };
   B.push(b); WARDS[ward].max += max; return b;
 }
 function buildCity() {
@@ -138,7 +140,8 @@ function perimeter() {
   pieces.forEach(([x, z, ry, sx, sy, sz], i) => { o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix) });
   im.castShadow = !TOUCH; im.receiveShadow = true; S.add(im);
 }
-export async function initCity() { await loadCity(); ground(); lights(); buildCity(); perimeter() }
+export async function initCity() { await loadCity(); ground(); lights(); buildCity(); perimeter();
+  const seen = new Set(); prewarm(B.filter(b => !seen.has(b.kind) && seen.add(b.kind)).map(b => [b.kind, b.src, b.hW])) }
 
 // ---------- queries ----------
 // ray (o + d t) against standing buildings' boxes; returns nearest {t, b} within maxT
@@ -169,7 +172,8 @@ export const edgeDist = (b, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1),
 export function hurtBuilding(b, dmg, byPlayer, x, y, z) {
   if (!b.alive || b.fall >= 0) return;
   if (byPlayer) { CITY.collateral += dmg; }
-  b.hp -= dmg; b.hitT = 0.12;
+  b.hp -= dmg; b.hitT = 0.12; if (x !== undefined) b.lastHit = [x, z];
+  if (x !== undefined && dmg >= 10 && b.hp > 0) smashHit(b, dmg, x, y, z); // heavy hits knock chunks out
   WARDS[b.ward].cur = Math.max(0, WARDS[b.ward].cur - Math.min(dmg, b.hp + dmg));
   // fires start where it was hit once it's badly hurt
   if (b.hp < b.max * 0.6 && b.fires.length < (TOUCH ? 2 : 3) && x !== undefined) { b.fires.push([x, clamp(y, 3, b.h - 2), z]); CITY.burning++ }
@@ -182,7 +186,7 @@ export function splashCity(x, y, z, r, dmg, byPlayer) {
 function startCollapse(b, byPlayer) {
   b.fall = 0; b.alive = false; CITY.fallen++; CITY.burning -= b.fires.length; b.fires.length = 0;
   snd('collapse', { vol: 1, x: b.cx, z: b.cz, gap: 0.2 }); snd('glass', { vol: 0.5, x: b.cx, z: b.cz, delay: 0.4, gap: 0.2 }); snd('crumble', { vol: 0.6, x: b.cx, z: b.cz, delay: 1.2, gap: 0.2 });
-  explosion(b.cx, b.h * 0.5, b.cz, 1.6, { debris: true });
+  explosion(b.cx, b.h * 0.5, b.cz, 1.6, { debris: true }); b.pieces = smashCollapse(b);
   shake(0.5);
   if (CITY.onFall) CITY.onFall(b, byPlayer);
 }
@@ -209,10 +213,13 @@ export function stepCity(dt) {
     if (b.hitT > 0) b.hitT -= dt;
     if (b.fall >= 0 && b.fall < 1) {
       b.fall = Math.min(1, b.fall + dt / 3.2); const k = b.fall * b.fall;
-      b.g.position.y = 0.35 - b.h * 1.02 * k; b.g.rotation.x = b.tilt[0] * 0.08 * k; b.g.rotation.z = b.tilt[1] * 0.08 * k;
-      collapseFX(b, k); if (Math.random() < 0.08) shake(0.12);
-      if (b.fall >= 1) { b.g.visible = false; S.remove(b.g); rubble(b); dust(b.cx, b.cz, 3) }
+      if (b.pieces) { if (b.fall < 0.7) collapseFX(b, k); if (b.fall < 0.5 && Math.random() < 0.08) shake(0.12); // in pieces: smash.js moves them
+        if (stepSmash(b, dt)) { b.fall = 1; dropSmash(b); b.g.visible = false; S.remove(b.g); rubble(b); dust(b.cx, b.cz, 3) } else b.fall = Math.min(b.fall, 0.99) }
+      else { b.g.position.y = 0.35 - b.h * 1.02 * k; b.g.rotation.x = b.tilt[0] * 0.08 * k; b.g.rotation.z = b.tilt[1] * 0.08 * k;
+        collapseFX(b, k); if (Math.random() < 0.08) shake(0.12);
+        if (b.fall >= 1) { b.g.visible = false; S.remove(b.g); rubble(b); dust(b.cx, b.cz, 3) } }
     }
+    else if (b.ch && b.alive) stepSmash(b, dt);
     if (b.smoke > 0) { b.smoke -= dt; if (Math.random() < dt * 4) FX.smoke.add({ x: b.cx + rnd(-b.w, b.w) * 0.3, y: 3, z: b.cz + rnd(-b.d, b.d) * 0.3, vx: 1.5, vy: rnd(3, 5), vz: rnd(-.5, .5), life: 5, s0: 5, s1: 14, c: [0.22, 0.21, 0.2], a0: 0.45, a1: 0, drag: 0.3, vr: rnd(-.2, .2), fade: 0.15 }) }
     for (const f of b.fires) if (fireBudget >= 1) { fireBudget -= 1; burn(f[0], f[1], f[2], 1.3) }
   }

@@ -13,7 +13,7 @@ Stage: Vertical Slice (0.1.0, Dec 14, 2026).
 ## P2 (Next)
 - [ ] Better player mech model (Sketchfab "Medium Mech Striker", 41 animations) once a Sketchfab key is set
 - [ ] More enemy mech variety: more of our own (tools/mechcut, about 30 Meshy credits each)
-- [ ] Destruction mode: buildings that crumble in chunks when mechs smash through (Jacob liked this in the Godzilla game)
+- [x] Destruction mode: buildings that crumble in chunks when mechs smash through (Jacob liked this in the Godzilla game) (0.5.0)
 - [ ] Between-wave upgrades (more missiles, faster lasers, armour)
 - [ ] Civilian traffic and props to smash in the streets
 - [ ] Home-screen icon art (0.1.0 uses a gameplay crop)

@@ -1,5 +1,12 @@
 # Mech Storm Changelog
 
+## 0.5.0 (Dec 18, 2026) Building Destruction
+- Buildings break apart instead of sinking into the ground:
+  - Heavy hits (missiles, artillery, big guns) knock chunks out of the walls where they land, with dark hollow floors showing behind.
+  - A building that falls topples away from the last blast and comes down in pieces that tumble, bounce, pile up in the street and throw up dust.
+  - Loose rubble clears away after a few seconds so the streets stay passable.
+- Each building model is sliced into chunks once while the game loads, so the first hit never stalls the fight. Phones use bigger chunks.
+
 ## 0.4.0 (Dec 18, 2026) Our Own Enemy Mechs
 - A new enemy force made for Mech Storm (Meshy, cut into walking parts in Blender), in black and blood red so it never looks like your orange STORM-7:
   - Raider: light and quick, twin forearm autocannons and a small missile pod.
