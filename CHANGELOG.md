@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.5.1 — 2026-12-18 · iPad Screen Fit
+- On the iPad played from the Home Screen, the game no longer runs past the bottom of the screen. The Home Screen fix from Dec 16 (stretch to the full screen height, made for the iPhone's black strip) now runs on phones only; on the iPad it pushed the bottom controls off the screen and made the HUD jump. Same fix as Crumple Zone 0.9.19, which Jacob confirmed on the iPad.
+
 ## 0.5.0 (Dec 18, 2026) Building Destruction
 - Buildings break apart instead of sinking into the ground:
   - Heavy hits (missiles, artillery, big guns) knock chunks out of the walls where they land, with dark hollow floors showing behind.
