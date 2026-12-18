@@ -1,5 +1,11 @@
 # Mech Storm Changelog
 
+## 0.5.2 (Dec 18, 2026) iPad Touch And Clean Debris
+- iPad touch controls: an iPad that reports itself as a Mac (its normal Safari setting, or with a keyboard or trackpad attached) now gets the thumb sticks and buttons. Any screen also switches to touch controls the moment a finger touches it.
+- Debris from falling buildings lands on the pavement or down on the road (it used to hover over the road) and bounces off the buildings next door instead of passing through them.
+- Fallen pieces crumble into the rubble pile instead of sinking through the street, which left slivers poking out of the pavement.
+- Buildings sit 1 cm above the pavement, so models with their own base plate no longer flicker against it.
+
 ## 0.5.1 — 2026-12-18 · iPad Screen Fit
 - On the iPad played from the Home Screen, the game no longer runs past the bottom of the screen. The Home Screen fix from Dec 16 (stretch to the full screen height, made for the iPhone's black strip) now runs on phones only; on the iPad it pushed the bottom controls off the screen and made the HUD jump. Same fix as Crumple Zone 0.9.19, which Jacob confirmed on the iPad.
 

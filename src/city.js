@@ -4,7 +4,7 @@
 import { THREE, S, TOUCH, PHONE, rnd, clamp, load, opt, tex, fit, BLOCK, ROAD, PITCH, ARENA, shake } from './core.js';
 import { FX, collapseFX, burn, explosion, dust } from './fx.js';
 import { snd } from './audio.js';
-import { smashHit, smashCollapse, stepSmash, dropSmash, prewarm } from './smash.js';
+import { smashHit, smashCollapse, stepSmash, dropSmash, prewarm, SMASH } from './smash.js';
 
 export const WARDS = [
   { name: 'Old Quarter', hp: 1, max: 0, cur: 0, lost: false },
@@ -53,7 +53,7 @@ function ground() {
   dash.forEach(([x, z, r], i) => { o.position.set(x, 0.04, z); o.rotation.set(0, r ? Math.PI / 2 : 0, 0); o.updateMatrix(); dm.setMatrixAt(i, o.matrix) }); dm.renderOrder = 1; S.add(dm);
   // street furniture along the kerbs: planters and bollards (instanced)
   const put = (src, list) => { if (!src) return; src.updateMatrixWorld(true); src.traverse(n => { if (!n.isMesh) return;
-    const im = new THREE.InstancedMesh(n.geometry, n.material, list.length); list.forEach(([x, z, s], i) => { o.position.set(x, 0.35, z); o.rotation.set(0, 0, 0); o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix.clone().multiply(n.matrixWorld)) });
+    const im = new THREE.InstancedMesh(n.geometry, n.material, list.length); list.forEach(([x, z, s], i) => { o.position.set(x, 0.36, z); o.rotation.set(0, 0, 0); o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix.clone().multiply(n.matrixWorld)) });
     im.castShadow = !TOUCH; S.add(im) }) };
   const pl = [], bo = [];
   for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) { const cx = (i + 0.5) * PITCH, cz = (j + 0.5) * PITCH, e = BLOCK / 2 - 1.4;
@@ -82,7 +82,7 @@ function place(kind, x, z, yaw, lotW, lotD, ward, solid = true) {
   // shrink to fit the lot
   const sz = g.userData.size, fw = Math.abs(Math.cos(yaw)) > 0.5 ? sz.x : sz.z, fd = Math.abs(Math.cos(yaw)) > 0.5 ? sz.z : sz.x;
   const k = Math.min(1, lotW / fw, lotD / fd); g.scale.setScalar(k);
-  g.position.set(x, 0.35, z); S.add(g);
+  g.position.set(x, 0.36, z); S.add(g); // 1 cm above the pavement: a model's own base plate would flicker against it (z-fighting, worst on iPad)
   const mats = [];
   g.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = !TOUCH; if (solid) { n.material = n.material.clone(); mats.push(n.material) } } });
   g.updateMatrixWorld(true);
@@ -141,7 +141,7 @@ function perimeter() {
   im.castShadow = !TOUCH; im.receiveShadow = true; S.add(im);
 }
 export async function initCity() { await loadCity(); ground(); lights(); buildCity(); perimeter();
-  const seen = new Set(); prewarm(B.filter(b => !seen.has(b.kind) && seen.add(b.kind)).map(b => [b.kind, b.src, b.hW])) }
+  SMASH.blockers = B; const seen = new Set(); prewarm(B.filter(b => !seen.has(b.kind) && seen.add(b.kind)).map(b => [b.kind, b.src, b.hW])) }
 
 // ---------- queries ----------
 // ray (o + d t) against standing buildings' boxes; returns nearest {t, b} within maxT
@@ -214,8 +214,10 @@ export function stepCity(dt) {
     if (b.fall >= 0 && b.fall < 1) {
       b.fall = Math.min(1, b.fall + dt / 3.2); const k = b.fall * b.fall;
       if (b.pieces) { if (b.fall < 0.7) collapseFX(b, k); if (b.fall < 0.5 && Math.random() < 0.08) shake(0.12); // in pieces: smash.js moves them
-        if (stepSmash(b, dt)) { b.fall = 1; dropSmash(b); b.g.visible = false; S.remove(b.g); rubble(b); dust(b.cx, b.cz, 3) } else b.fall = Math.min(b.fall, 0.99) }
-      else { b.g.position.y = 0.35 - b.h * 1.02 * k; b.g.rotation.x = b.tilt[0] * 0.08 * k; b.g.rotation.z = b.tilt[1] * 0.08 * k;
+        const done = stepSmash(b, dt);
+        if (b.ch && b.ch.sink > 0 && !b.rubbled) { b.rubbled = true; rubble(b); dust(b.cx, b.cz, 3) } // the pile rises as the pieces crumble into it
+        if (done) { b.fall = 1; dropSmash(b); b.g.visible = false; S.remove(b.g); if (!b.rubbled) { rubble(b); dust(b.cx, b.cz, 3) } } else b.fall = Math.min(b.fall, 0.99) }
+      else { b.g.position.y = 0.36 - b.h * 1.02 * k; b.g.rotation.x = b.tilt[0] * 0.08 * k; b.g.rotation.z = b.tilt[1] * 0.08 * k;
         collapseFX(b, k); if (Math.random() < 0.08) shake(0.12);
         if (b.fall >= 1) { b.g.visible = false; S.remove(b.g); rubble(b); dust(b.cx, b.cz, 3) } }
     }

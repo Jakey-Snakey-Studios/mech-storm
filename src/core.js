@@ -7,10 +7,14 @@ export { THREE };
 
 export const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
-export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+// an iPad says it is a Mac (and reports a fine pointer with a keyboard or trackpad attached), so count touch points too
+const IPAD = navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || navigator.userAgent);
+export let TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window || IPAD;
 export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
 export const SHOWCASE = /showcase/.test(location.hash);
 document.documentElement.classList.toggle('touch', TOUCH);
+// any device that turns out to have a finger on the screen gets the touch controls from that moment on
+if (!TOUCH) addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !TOUCH) { TOUCH = true; document.documentElement.classList.add('touch') } }, { capture: true });
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;

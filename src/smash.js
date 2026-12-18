@@ -3,13 +3,15 @@
 // A building swaps to its chunked copy the first time a heavy hit lands: hits knock out the chunks around the impact,
 // anything left hanging drops, and when the building gives way it comes down in pieces that topple away from the
 // last hit, tumble and bounce, then settle into the rubble pile.
-import { THREE, TOUCH, rnd, clamp, shake } from './core.js';
+import { THREE, TOUCH, rnd, clamp, shake, BLOCK, PITCH } from './core.js';
 import { FX, dust } from './fx.js';
 import { snd } from './audio.js';
 
 const KITS = new Map(), _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const CELL = TOUCH ? 7 : 5.6; // target chunk size in metres
-export const SMASH = { chunked: 0, prep: {} };
+export const SMASH = { chunked: 0, prep: {}, blockers: [] }; // blockers: the city's buildings (city.js fills it), so debris never passes through a neighbour
+const PAD = 0.35; // block pads (pavement) stand this high above the road
+const onPad = (x, z) => { const a = ((x % PITCH) + PITCH) % PITCH - PITCH / 2, c = ((z % PITCH) + PITCH) % PITCH - PITCH / 2; return Math.abs(a) < BLOCK / 2 && Math.abs(c) < BLOCK / 2 };
 
 // ---------- slicing (once per building kind) ----------
 function clipAxis(poly, ax, v, keepBelow, S) {
@@ -87,10 +89,11 @@ export function chunkify(b) {
   for (const p of K.parts) { const om = orig[p.mi]; if (!om) continue; const mat = om.material; patch(mat);
     const sm = new THREE.SkinnedMesh(p.geo, mat); sm.castShadow = om.castShadow; sm.receiveShadow = om.receiveShadow; sm.frustumCulled = false;
     m.add(sm); sm.updateMatrixWorld(true); sm.bind(sk); om.visible = false; meshes.push(sm) }
-  const sc = m.matrixWorld.getMaxScaleOnAxis(), N = K.N;
+  const sc = m.matrixWorld.getMaxScaleOnAxis(), N = K.N, gy = _v.set(0, K.ground, 0).applyMatrix4(m.matrixWorld).y;
+  const near = SMASH.blockers.filter(o => o !== b && o.x1 > b.x0 - 40 && o.x0 < b.x1 + 40 && o.z1 > b.z0 - 40 && o.z0 < b.z1 + 40);
   const st = new Uint8Array(N); K.cells.forEach((c, i) => { if (!c.has) st[i] = 4 }); // 0 standing, 1 flying, 2 resting, 3 gone, 4 never there
   const ch = b.ch = { K, m, bones, sk, meshes, orig, sc, st, dmg: new Float32Array(N), v: K.cells.map(() => new THREE.Vector3()), w: K.cells.map(() => new THREE.Vector3()),
-    delay: new Float32Array(N), still: new Float32Array(N), age: new Float32Array(N), thr: b.max / Math.max(8, K.cells.filter(c => c.has).length) * 2.6, active: 0, puffT: 0, done: false, t: 0 };
+    delay: new Float32Array(N), still: new Float32Array(N), age: new Float32Array(N), gy, near, _p: new THREE.Vector3(), thr: b.max / Math.max(8, K.cells.filter(c => c.has).length) * 2.6, active: 0, puffT: 0, done: false, t: 0 };
   SMASH.chunked++; return ch;
 }
 const local = (ch, x, y, z) => ch.m.worldToLocal(_v.set(x, y, z));
@@ -139,9 +142,12 @@ export function stepSmash(b, dt) {
   for (let i = 0; i < K.N; i++) { const s = st[i]; if (s !== 1 && s !== 2) continue; const bn = bones[i], c = K.cells[i];
     ch.age[i] += dt;
     if (s === 1) { if (ch.delay[i] > 0) { ch.delay[i] -= dt; flying++; continue }
-      const v = ch.v[i]; v.y -= G * dt; bn.position.addScaledVector(v, dt);
-      const w = ch.w[i], a = w.length(); if (a > 1e-4) { _q.setFromAxisAngle(_v.copy(w).divideScalar(a), a * dt); bn.quaternion.premultiply(_q) }
-      const floor = ground + c.hh * 0.55;
+      const v = ch.v[i], w = ch.w[i]; v.y -= G * dt; ch._p.copy(bn.position); bn.position.addScaledVector(v, dt);
+      const pp = world(ch, ch._p), px = pp.x, pz = pp.z, wp = world(ch, bn.position), wx = wp.x, wy = wp.y, wz = wp.z;
+      // a standing neighbour stops it (only when it arrives from outside): step back and bounce off the wall
+      for (const o of ch.near) if (o.alive && wy < o.h && wx > o.x0 && wx < o.x1 && wz > o.z0 && wz < o.z1 && !(px > o.x0 && px < o.x1 && pz > o.z0 && pz < o.z1)) { bn.position.copy(ch._p); v.x *= -0.2; v.z *= -0.2; w.multiplyScalar(0.5); break }
+      const a = w.length(); if (a > 1e-4) { _q.setFromAxisAngle(_v.copy(w).divideScalar(a), a * dt); bn.quaternion.premultiply(_q) }
+      const floor = ground + ((onPad(wx, wz) ? PAD : 0) - ch.gy) / sc + c.hh * 0.55; // rests on the pavement or down on the road
       if (bn.position.y < floor) { bn.position.y = floor;
         if (v.y < -4 / sc) { const wp = world(ch, bn.position); if (ch.puffT <= 0) { ch.puffT = 0.08; dust(wp.x, wp.z, clamp(c.hh * sc / 3, 0.6, 1.8)); if (ch.collapse && Math.random() < 0.3) shake(0.04) }
           v.y *= -0.18; v.x *= 0.45; v.z *= 0.45; w.multiplyScalar(0.4) }
@@ -149,10 +155,12 @@ export function stepSmash(b, dt) {
         if (v.lengthSq() < (0.6 / sc) ** 2) { ch.still[i] += dt; if (ch.still[i] > 0.4) { st[i] = 2; ch.active-- } } }
       if (ch.age[i] > 9) { st[i] = 2; ch.active-- }
       flying++ }
-    else if (!ch.collapse && ch.age[i] > 8) { bn.position.y -= dt * 1.2 / sc; if (ch.age[i] > 11) { st[i] = 3; bn.scale.setScalar(0.0001) } } // loose debris sinks away after a while
+    else if (!ch.collapse && ch.age[i] > 8) { const k = Math.max(1e-4, 1 - (ch.age[i] - 8) / 1.5); bn.scale.setScalar(k); if (k <= 1e-4) st[i] = 3 } // loose debris crumbles away after a while (shrinks in place: sinking would cut through the pavement)
   }
   if (ch.collapse) { const settled = flying === 0 || ch.t > 7;
-    if (settled) { ch.sink = (ch.sink || 0) + dt; for (let i = 0; i < K.N; i++) if (st[i] === 1 || st[i] === 2) bones[i].position.y -= dt * 2.2 / sc; if (ch.sink > 2.2) return true } }
+    if (settled) { ch.sink = (ch.sink || 0) + dt; const k = Math.max(1e-4, 1 - ch.sink / 1.6) ** 0.7;
+      for (let i = 0; i < K.N; i++) if (st[i] === 1 || st[i] === 2) bones[i].scale.setScalar(k); // the pieces crumble into the rubble pile in place
+      if (ch.sink > 1.6) return true } }
   return false;
 }
 // back to the whole model (after the rubble takes over, or when the city is rebuilt)
