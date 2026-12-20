@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.6.4 (Dec 20, 2026) Dropship Facing
+Jacob: "There's a ship flying around backwards in the sky." The dropship model's nose points -Z while the game treats +Z as forward, so it flew tail first. Enemy types can now carry a `turn` to face their model the right way; `tools/nose.mjs` prints where a model's cockpit and tail parts sit.
+
 ## 0.6.3 (Dec 20, 2026) No Shots From Off Screen
 Enemies only shoot at you once they are on screen. Tank (56) and striker (62) range reached past the top and bottom of the view, so hunters shelled you before you could see them. They still close in and still shoot buildings from anywhere.
 

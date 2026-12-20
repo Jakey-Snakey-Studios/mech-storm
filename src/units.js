@@ -14,7 +14,7 @@ const KIND = {
   tank: { f: 'tank-light', len: 9, hp: 130, sp: 12, r: 3.6, wpn: 'shell', dmg: 26, cd: 2.2, range: 56, score: 200, boom: 1.1 },
   heavy: { f: 'tank-heavy', len: 13, hp: 340, sp: 5.5, r: 5.2, wpn: 'shell', dmg: 55, cd: 3.0, range: 62, score: 450, boom: 1.6, big: true },
   gunship: { f: 'gunship', len: 17, hp: 200, sp: 17, r: 6, wpn: 'gun', dmg: 5, cd: 2.6, range: 52, score: 400, fly: 24, boom: 1.4 },
-  dropship: { f: 'dropship', len: 22, hp: 380, sp: 20, r: 8, wpn: null, score: 500, fly: 30, boom: 1.8 },
+  dropship: { f: 'dropship', len: 22, turn: Math.PI /* model's nose points -Z */, hp: 380, sp: 20, r: 8, wpn: null, score: 500, fly: 30, boom: 1.8 },
   elite: { f: 'elite', walk: true, h: 11.5, hp: 650, sp: 5.5, r: 3.6, wpn: 'beam', dmg: 34, cd: 5, range: 58, score: 900, boom: 1.6, big: true },
   boss: { f: 'warlord', walk: true, h: 19, hp: 4200, sp: 4.2, r: 7, wpn: 'boss', dmg: 40, cd: 3, range: 70, score: 6000, boom: 3, big: true },
 };
@@ -320,7 +320,7 @@ export function hurtPlayer(d, x, z) {
 const _os = new THREE.Vector3();
 function onScreen(e) { _os.set(e.x, (e.fly || 0) + e.hh * 0.5, e.z).project(cam); return _os.z < 1 && Math.abs(_os.x) < 0.97 && Math.abs(_os.y) < 0.94 }
 export function spawnEnemy(kind, x, z, o = {}) {
-  const k = KIND[kind], m = k.walk ? makeWalker(k.f, k.h) : makeModel(k.f, k.h ? { h: k.h } : { len: k.len });
+  const k = KIND[kind], m = k.walk ? makeWalker(k.f, k.h) : makeModel(k.f, k.h ? { h: k.h, yaw: k.turn } : { len: k.len, yaw: k.turn });
   const e = { kind, k, m, g: m.g, x, z, vx: 0, vz: 0, yaw: Math.atan2(-x, -z), hp: k.hp * (o.hpK || 1), max: k.hp * (o.hpK || 1), r: k.r, alive: true,
     hh: k.h || m.g.userData.size.y, fly: k.fly ? k.fly + 30 : 0, cd: rnd(1, k.cd || 2), side: Math.random() < 0.5 ? -1 : 1, aggro: 0, ward: o.ward ?? wardOf(-x, -z),
     tb: null, kx: 0, kz: 0, bob: rnd(0, 6), deadT: 0, recoil: 0, spd0: 0, cargo: o.cargo || 0, leave: false, hunt: !!o.hunt, beamT: 0, burst: 0, phase: 0, orbit: rnd(0, 6) };
