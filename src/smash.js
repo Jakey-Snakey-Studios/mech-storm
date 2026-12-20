@@ -3,12 +3,12 @@
 // A building swaps to its chunked copy the first time a heavy hit lands: hits knock out the chunks around the impact,
 // anything left hanging drops, and when the building gives way it comes down in pieces that topple away from the
 // last hit, tumble and bounce, then settle into the rubble pile.
-import { THREE, TOUCH, rnd, clamp, shake, BLOCK, PITCH } from './core.js';
+import { THREE, TOUCH, LITE, rnd, clamp, shake, BLOCK, PITCH } from './core.js';
 import { FX, dust } from './fx.js';
 import { snd } from './audio.js';
 
 const KITS = new Map(), _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-const CELL = TOUCH ? 7 : 5.6; // target chunk size in metres
+const CELL = LITE ? 7 : 5.6; // target chunk size in metres
 export const SMASH = { chunked: 0, prep: {}, blockers: [] }; // blockers: the city's buildings (city.js fills it), so debris never passes through a neighbour
 const PAD = 0.35; // block pads (pavement) stand this high above the road
 const onPad = (x, z) => { const a = ((x % PITCH) + PITCH) % PITCH - PITCH / 2, c = ((z % PITCH) + PITCH) % PITCH - PITCH / 2; return Math.abs(a) < BLOCK / 2 && Math.abs(c) < BLOCK / 2 };
@@ -28,7 +28,7 @@ function kit(kind, src, hWorld) {
   src.traverse(o => { if (o.isMesh) meshes.push(o) });
   for (const o of meshes) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox.clone().applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld))) }
   const size = box.getSize(new THREE.Vector3()), sc = hWorld / size.y;
-  const nx = clamp(Math.round(size.x * sc / CELL), 2, 4), nz = clamp(Math.round(size.z * sc / CELL), 2, 4), ny = clamp(Math.round(hWorld / CELL), 3, TOUCH ? 9 : 12);
+  const nx = clamp(Math.round(size.x * sc / CELL), 2, 4), nz = clamp(Math.round(size.z * sc / CELL), 2, 4), ny = clamp(Math.round(hWorld / CELL), 3, LITE ? 9 : 12);
   const N = nx * ny * nz, dx = size.x / nx, dy = size.y / ny, dz = size.z / nz, lo = box.min;
   const cIdx = (ix, iy, iz) => ix + nx * (iz + nz * iy);
   const cbox = Array.from({ length: N }, () => new THREE.Box3());

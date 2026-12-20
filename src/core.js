@@ -22,9 +22,19 @@ export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // the city: 4 x 4 blocks of 44 m, 20 m streets between them; the playfield ends at the ring road
 export const BLOCK = 44, ROAD = 20, PITCH = BLOCK + ROAD, ARENA = 2 * PITCH + 6;
 
+// ---------- graphics tier ----------
+// PC first. The browser is asked for the fast GPU (powerPreference); on a laptop Windows decides which chip the browser
+// runs on. An NVIDIA, AMD or Apple GPU gets FULL quality; Intel integrated graphics, software renderers and touch devices
+// get LITE (fewer aliens, smaller shadows, fewer particles). ?tier=full or ?tier=lite forces one.
+export const GPU = (() => { try { const c = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }) || document.createElement('canvas').getContext('webgl'),
+  e = c.getExtension('WEBGL_debug_renderer_info'); return String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)) } catch { return '' } })();
+const WEAK = /Intel|Iris|UHD|HD Graphics|SwiftShader|llvmpipe|Basic Render|Mali|Adreno|PowerVR/i;
+export const LITE = TIER === 'full' ? false : TIER === 'lite' ? true : TOUCH || WEAK.test(GPU) || !GPU;
+document.documentElement.classList.toggle('lite', LITE);
+
 // ---------- renderer ----------
-export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
-export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.5 : 1.25);
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !LITE, powerPreference: 'high-performance' });
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.5 : LITE ? 1 : 1.25);
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
@@ -42,7 +52,7 @@ export function fitView() {
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', fitView); fitView();
-const PR_MIN = TOUCH ? 0.9 : 1;
+const PR_MIN = TOUCH ? 0.9 : LITE ? 0.75 : 1;
 export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
@@ -65,7 +75,7 @@ const TEXC = new Map(), SLOTS = ['map', 'roughnessMap', 'metalnessMap', 'aoMap',
 function shareTex(m) { for (const s of SLOTS) { const t = m[s]; if (!t || !/^T_/.test(t.name || '')) continue;
   const k = t.name + '|' + (t.image ? t.image.width + 'x' + t.image.height : ''), c = TEXC.get(k); if (c && c !== t) { m[s] = c; t.dispose() } else TEXC.set(k, t) } }
 function prep(g) { g.scene.traverse(o => {
-  if (o.material) for (const m of [].concat(o.material)) { if (m.normalMap) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true } shareTex(m); if (m.map) m.map.anisotropy = TOUCH ? 2 : 4 }
+  if (o.material) for (const m of [].concat(o.material)) { if (m.normalMap) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true } shareTex(m); if (m.map) m.map.anisotropy = LITE ? 2 : 8 }
   if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
     const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
     o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
@@ -74,7 +84,7 @@ export const opt = p => load(p).catch(e => { console.warn('optional asset skippe
 export function tex(n, rep = [1, 1]) {
   LOAD.req++;
   const t = TL.load('assets/tex/' + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 4 : 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = LITE ? 4 : 8; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
 export const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);

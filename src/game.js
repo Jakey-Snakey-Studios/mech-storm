@@ -1,5 +1,5 @@
 // Mech Storm: waves, input (keyboard + mouse, twin-stick touch), HUD, radar, menus, showcase bot, test hook.
-import { THREE, $, S, cam, TOUCH, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, ARENA, PITCH, draw, stepCam, stepLater, clearLater, later, shake, lowerRes } from './core.js';
+import { THREE, $, S, cam, TOUCH, LITE, GPU, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, ARENA, PITCH, draw, stepCam, stepLater, clearLater, later, shake, lowerRes } from './core.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion } from './fx.js';
 import { initCity, stepCity, fadeOccluders, followSun, WARDS, B, CITY, wardOf, clearRubble, pushOut } from './city.js';
 import { makeAlien } from './swarm.js';
@@ -144,11 +144,11 @@ function stepWave(dt) {
   if (G.state !== 'play') return;
   // alien infantry: keep a swarm topped up around you; packs land just off screen. ?swarm=N fixes the size (density tests)
   G.swT = (G.swT || 0) - dt; let sw = 0; for (const e of U.list) if (e.sw && e.alive && !e.leave) sw++;
-  const swWant = SWARM_FIX || Math.min(TOUCH ? 120 : 160, 10 + G.wave * 5);
-  if (G.swT <= 0 && sw < swWant) { G.swT = rnd(0.8, 1.5); const n = Math.min(swWant - sw, 6 + ((Math.random() * 8) | 0)), a = Math.random() * Math.PI * 2;
+  const swWant = SWARM_FIX || Math.min(LITE ? 120 : 320, 10 + G.wave * 5);
+  if (G.swT <= 0 && sw < swWant) { G.swT = rnd(0.8, 1.5); const n = Math.min(swWant - sw, Math.ceil(swWant / 12) + ((Math.random() * 8) | 0)), a = Math.random() * Math.PI * 2; // bigger swarms land in bigger packs
     const cx = clamp(P.x + Math.sin(a) * 78, -ARENA + 4, ARENA - 4), cz = clamp(P.z + Math.cos(a) * 78, -ARENA + 4, ARENA - 4);
     for (let i = 0; i < n; i++) { const e = makeAlien(cx + rnd(-5, 5), cz + rnd(-5, 5)); pushOut(e, e.r); U.list.push(e) } }
-  G.spawnT -= dt; const alive = U.list.filter(e => e.alive && !e.leave && !e.sw).length, capN = TOUCH ? 11 : 15;
+  G.spawnT -= dt; const alive = U.list.filter(e => e.alive && !e.leave && !e.sw).length, capN = LITE ? 11 : 15;
   if (G.spawnT <= 0 && G.queue.length && alive < capN) {
     G.spawnT = rnd(3.5, 6.5) * (G.wave < 3 ? 1.2 : 1); const first = !G.sent; G.sent = true; const edge = first ? nearEdge() : G.edges[(Math.random() * G.edges.length) | 0], n = Math.min(G.queue.length, 1 + ((Math.random() * 3) | 0));
     for (let i = 0; i < n; i++) { const k = G.queue.shift(), fly = !!KIND[k].fly, [x, z] = first && !fly ? nearPoint(edge) : edgePoint(edge, fly);
@@ -316,4 +316,4 @@ function makeCityReset() {
 }
 boot();
 // test hook for automated checks (Playwright): state, units and a few controls
-window.MS = { UN, FX, INP, G, P, U, B, WARDS, CITY, STATS, AUDIO, start, startWave, spawnEnemy, explosion, bot(on) { G.bot = on; P.god = on }, kill() { for (const e of U.list) if (e.alive) damage(e, 1e6, e.x, 2, e.z) }, version: VERSION };
+window.MS = { UN, FX, INP, G, P, U, B, WARDS, CITY, STATS, AUDIO, start, startWave, spawnEnemy, explosion, bot(on) { G.bot = on; P.god = on }, kill() { for (const e of U.list) if (e.alive) damage(e, 1e6, e.x, 2, e.z) }, version: VERSION, gpu: GPU, lite: LITE };

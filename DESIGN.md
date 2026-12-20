@@ -9,7 +9,7 @@ You are one giant mech against a swarm that keeps growing, in a city you turn in
 1. **Be The Storm.** Dozens of enemies on screen, mowed down in handfuls. Power grows faster than the threat until the last waves.
 2. **The City Is Your Arsenal.** Wrecking buildings is the strongest thing you can do, not a penalty.
 3. **A New Build Every Run.** Frequent three-card picks that stack into combos and evolve.
-4. **Built For PC.** Made for the RTX laptop and desktop browsers, played with mouse and keys or a controller. You can always see your mech, what is hitting you and what to pick.
+4. **Built For PC.** Made for the RTX laptop and desktop browsers, played with mouse and keys or a controller. The game reads the GPU: NVIDIA, AMD or Apple gets Full quality (320 aliens, alien shadows, 4096 shadow map, more particles); Intel integrated graphics or touch devices get Lite (120 aliens, no alien shadows, 1024 shadow map, fewer particles, lower resolution). `?tier=full` or `?tier=lite` forces one. You can always see your mech, what is hitting you and what to pick.
 
 ## The Run
 - **About 15 minutes, 20 waves.** Waves start at 20 s and grow by 5 s per wave to 60 s (Brotato's ramp). Survive all 20 to win; the run ends when STORM-7 is destroyed.

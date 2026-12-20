@@ -1,6 +1,6 @@
 // Alien infantry swarm: hundreds of cheap enemies. Each alien is a light entry in U.list (so every weapon already hits it),
 // drawn through a few shared InstancedMeshes, one per baked frame of the trooper's run, so 200 aliens cost a handful of draw calls.
-import { THREE, S, rnd, ARENA } from './core.js';
+import { THREE, S, rnd, ARENA, LITE } from './core.js';
 
 const FR = 10, MAX = 260, H = 4.2;           // baked frames, most aliens drawn at once, standing height in world units
 const mats = [], frames = [];                 // frames[f] = [InstancedMesh per primitive]
@@ -33,7 +33,7 @@ export function bakeSwarm(gltf) {
     for (const nm of ['uv', 'normal']) if (sm.geometry.attributes[nm]) g.setAttribute(nm, sm.geometry.attributes[nm].clone());
     if (sm.geometry.index) g.setIndex(sm.geometry.index.clone());
     g.computeVertexNormals(); g.computeBoundingSphere(); g.boundingSphere.radius = 1e5; // instances spread over the city
-    const im = new THREE.InstancedMesh(g, mats[j], MAX); im.count = 0; im.castShadow = false; // no shadow pass: halves the swarm's triangles on iPad im.frustumCulled = false;
+    const im = new THREE.InstancedMesh(g, mats[j], MAX); im.count = 0; im.castShadow = !LITE; // LITE (Intel, touch) skips the swarm's shadow pass im.frustumCulled = false;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); S.add(im); return im }));
   mixer.stopAllAction(); ready = true;
 }

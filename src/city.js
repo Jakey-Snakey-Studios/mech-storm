@@ -1,7 +1,7 @@
 // The city: streets, block pads, destructible buildings grouped into four wards, a skyline beyond the ring road.
 // Buildings take damage, catch fire below 60 %, lose chunks to heavy hits (smash.js), and below 0 break apart,
 // topple away from the last hit and leave rubble.
-import { THREE, S, TOUCH, PHONE, rnd, clamp, load, opt, tex, fit, BLOCK, ROAD, PITCH, ARENA, shake } from './core.js';
+import { THREE, S, TOUCH, LITE, PHONE, rnd, clamp, load, opt, tex, fit, BLOCK, ROAD, PITCH, ARENA, shake } from './core.js';
 import { FX, collapseFX, burn, explosion, dust } from './fx.js';
 import { snd } from './audio.js';
 import { smashHit, smashCollapse, stepSmash, dropSmash, prewarm, SMASH } from './smash.js';
@@ -66,9 +66,9 @@ function ground() {
 export const SUN = new THREE.DirectionalLight(0xffc48a, 2.6);
 function lights() {
   S.add(new THREE.HemisphereLight(0x8fb0d8, 0x2a2420, 1.25));
-  SUN.position.set(-60, 70, 40); SUN.castShadow = true; const sz = TOUCH ? 90 : 120;
+  SUN.position.set(-60, 70, 40); SUN.castShadow = true; const sz = LITE ? 90 : 120;
   Object.assign(SUN.shadow.camera, { left: -sz, right: sz, top: sz, bottom: -sz, near: 1, far: 320 }); SUN.shadow.camera.updateProjectionMatrix();
-  SUN.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048); SUN.shadow.bias = -0.0008; SUN.shadow.normalBias = 0.6;
+  SUN.shadow.mapSize.set(LITE ? 1024 : 4096, LITE ? 1024 : 4096); SUN.shadow.bias = -0.0008; SUN.shadow.normalBias = 0.6;
   S.add(SUN); S.add(SUN.target);
 }
 export function followSun(x, z) { SUN.position.set(x - 60, 90, z + 45); SUN.target.position.set(x, 0, z); }
@@ -84,7 +84,7 @@ function place(kind, x, z, yaw, lotW, lotD, ward, solid = true) {
   const k = Math.min(1, lotW / fw, lotD / fd); g.scale.setScalar(k);
   g.position.set(x, 0.36, z); S.add(g); // 1 cm above the pavement: a model's own base plate would flicker against it (z-fighting, worst on iPad)
   const mats = [];
-  g.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = !TOUCH; if (solid) { n.material = n.material.clone(); mats.push(n.material) } } });
+  g.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = !LITE; if (solid) { n.material = n.material.clone(); mats.push(n.material) } } });
   g.updateMatrixWorld(true);
   const bx = new THREE.Box3().setFromObject(g);
   if (!solid) return g;
@@ -176,7 +176,7 @@ export function hurtBuilding(b, dmg, byPlayer, x, y, z) {
   if (x !== undefined && dmg >= 10 && b.hp > 0) smashHit(b, dmg, x, y, z); // heavy hits knock chunks out
   WARDS[b.ward].cur = Math.max(0, WARDS[b.ward].cur - Math.min(dmg, b.hp + dmg));
   // fires start where it was hit once it's badly hurt
-  if (b.hp < b.max * 0.6 && b.fires.length < (TOUCH ? 2 : 3) && x !== undefined) { b.fires.push([x, clamp(y, 3, b.h - 2), z]); CITY.burning++ }
+  if (b.hp < b.max * 0.6 && b.fires.length < (LITE ? 2 : 3) && x !== undefined) { b.fires.push([x, clamp(y, 3, b.h - 2), z]); CITY.burning++ }
   if (b.hp <= 0) startCollapse(b, byPlayer);
 }
 export function splashCity(x, y, z, r, dmg, byPlayer) {
@@ -195,7 +195,7 @@ let RUB, rubN = 0; const ro = new THREE.Object3D();
 function rubble(b) {
   if (!RUB) { RUB = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex('concrete', [1, 1]), color: 0x8a847c, roughness: 1 }), 900);
     RUB.count = 0; RUB.castShadow = RUB.receiveShadow = true; S.add(RUB) }
-  const n = TOUCH ? 18 : 30;
+  const n = LITE ? 18 : 30;
   for (let i = 0; i < n && rubN < 900; i++) { const u = rnd(-0.5, 0.5), v = rnd(-0.5, 0.5), mid = 1 - Math.max(Math.abs(u), Math.abs(v)) * 1.4;
     ro.position.set(b.cx + u * b.w, rnd(0.2, 1.2) + mid * Math.min(6, b.h * 0.15), b.cz + v * b.d); ro.rotation.set(rnd(-.6, .6), rnd(0, 6), rnd(-.6, .6));
     ro.scale.set(rnd(2, 6), rnd(0.8, 2.6), rnd(2, 5)); ro.updateMatrix(); RUB.setMatrixAt(rubN++, ro.matrix) }
@@ -208,7 +208,7 @@ let fireBudget = 0;
 let bT = 0;
 export function stepCity(dt) {
   bT += dt; const on = Math.sin(bT * 4.5) > 0.2; for (const b of BEACONS) b.material.emissiveIntensity = on ? 3 : 0.15;
-  fireBudget += dt * (TOUCH ? 40 : 70);
+  fireBudget += dt * (LITE ? 40 : 70);
   for (const b of B) {
     if (b.hitT > 0) b.hitT -= dt;
     if (b.fall >= 0 && b.fall < 1) {
