@@ -3,6 +3,8 @@
 Stage: Vertical Slice (0.1.0, Dec 14, 2026).
 
 ## P1 (Fix Now)
+- [x] Review 1 fixes: threat arrows off the HUD, wave cleared too early, slow start (0.6.2)
+- [ ] Enemies fire from off screen: tank range 56 and striker 62 reach past the top and bottom of a 16:9 view, so hunters shell you before you can see them (found in Review 1; needs Jacob's call: shorter ranges, a wider camera or edge markers when firing)
 - [ ] Wave goals every third wave (save a landmark, stop a dropship landing, escort a convoy)
 - [ ] Shoulder-charge through small buildings
 - [x] Enemy walkers on the rigid-part walker: our own Raider, Striker, Elite and Warlord (0.4.0)

@@ -1,5 +1,11 @@
 # Mech Storm Changelog
 
+## 0.6.2 (Dec 20, 2026) Review 1 Fixes
+From the first Visual Editor bot capture (Mech Storm Review 1).
+- Threat arrows stay in the clear space between the top plates and the weapon cards or touch buttons; they no longer sit on the ward bar or Jump Jets.
+- A wave no longer shows "Cleared" while its last group is spawning (the wave-end check counted enemies before that frame's spawn). Those enemies used to roam through the break.
+- Faster start: Deploying lasts 1.2 s (was 2.5 s), and each wave's first group lands about 75 units out on your nearest road, just off screen, instead of at the map edge.
+
 ## 0.6.1 (Dec 20, 2026) Hidden Pointer
 Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
 

@@ -7,8 +7,8 @@ import * as UN from './units.js';
 import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND, BASE, wname } from './units.js';
 import { loadSfx, snd, unlock, music, pauseAudio, setMusicOn, setSfxVol, stepAmbience, AUDIO } from './audio.js';
 
-const VERSION = '0.6.1';
-const CHANGES = [['0.6.1', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
+const VERSION = '0.6.2';
+const CHANGES = [['0.6.2', 'Threat arrows stay clear of the HUD; a wave no longer ends while its last enemies are landing; faster start, with the first enemies landing just off screen.'],['0.6.1', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.6.0', 'Controller support for Xbox and PlayStation pads. Left stick steers the legs, right stick twists the torso, right trigger fires the guns, RB missiles, LB artillery, A or the left trigger fires the jump jets and Start pauses. The D-pad picks an upgrade card between waves, and every menu works with the D-pad, A and B.'], ['0.5.2', 'iPad touch controls fixed: an iPad that reports itself as a Mac now gets the thumb sticks, and any screen switches to touch controls the moment you touch it. Falling debris lands on the pavement or the road and bounces off the buildings next door instead of passing through them, rubble crumbles away instead of sinking through the street, and buildings no longer flicker where they meet the pavement.'], ['0.5.0', 'Buildings now break apart. Heavy hits knock chunks out of the walls where they land, and a building that falls topples away from the blast and comes down in pieces that tumble, pile up in the street and kick up dust.'], ['0.4.0', 'A new enemy force built for Mech Storm in black and blood red: the quick Raider with twin autocannons, the Striker with shoulder rocket boxes, the spiked Elite with its siege cannon, and the Warlord boss with a gatling, a plasma cannon and missile racks. They walk like STORM-7, feet planted and torsos turning to aim, their guns kick when they fire, and wrecks slump and burn.'], ['0.3.1', 'Updates now always load in full: the game no longer mixes a new page with older cached code.'], ['0.3.0', 'No more overheating. Weapons from Void Ace: fast glowing bolts aimed at the lead point, missile lock-on, and weapon crates from heavy enemies with four guns, three launchers and two shoulder turrets, each up to Mk III. Wider camera.'], ['0.2.0', 'A new STORM-7 built for Mech Storm, walking like a mech: the legs steer like a tank and plant every footfall, the torso is a turret that twists toward your aim. Shared heat with a shutdown, stomping, an upgrade between waves, and enemies reach you faster.'], ['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
 export const G = { state: 'load', wave: 0, queue: [], spawnT: 0, breakT: 0, edges: [0, 1], paused: false, bot: SHOWCASE, best: +(localStorage.msBest || 0), boss: null, lostMsg: {} };
 const DE = document.documentElement;
@@ -117,8 +117,9 @@ const ROADS = [-2 * PITCH, -PITCH, 0, PITCH, 2 * PITCH];
 function edgePoint(e, fly) { const r = ROADS[1 + ((Math.random() * 3) | 0)] + rnd(-4, 4), far = fly ? ARENA + 90 : ARENA - 4;
   return e === 0 ? [r, -far] : e === 1 ? [far, r] : e === 2 ? [r, far] : [-far, r] }
 function nearEdge() { const d = [P.z + ARENA, ARENA - P.x, ARENA - P.z, P.x + ARENA]; return d.indexOf(Math.min(...d)) }
-function nearPoint(e) { const r = ROADS.slice(1, 4).reduce((a, b) => Math.abs(b - (e & 1 ? P.z : P.x)) < Math.abs(a - (e & 1 ? P.z : P.x)) ? b : a) + rnd(-3, 3), far = ARENA - 4;
-  return e === 0 ? [r, -far] : e === 1 ? [far, r] : e === 2 ? [r, far] : [-far, r] }
+// a wave's first group lands just off screen (75 units out on your nearest road), not at the map edge, so contact comes fast
+function nearPoint(e) { const r = ROADS.slice(1, 4).reduce((a, b) => Math.abs(b - (e & 1 ? P.z : P.x)) < Math.abs(a - (e & 1 ? P.z : P.x)) ? b : a) + rnd(-3, 3), far = ARENA - 4, D = 75;
+  return e === 0 ? [r, Math.max(-far, P.z - D)] : e === 1 ? [Math.min(far, P.x + D), r] : e === 2 ? [r, Math.min(far, P.z + D)] : [Math.max(-far, P.x - D), r] }
 function startWave() {
   G.sent = false; G.wave++; G.queue = buildWave(G.wave); G.spawnT = 0.8; G.state = 'play'; G.edges = [(Math.random() * 4) | 0]; G.edges.push((G.edges[0] + 1 + ((Math.random() * 3) | 0)) % 4);
   const dir = ['North', 'East', 'South', 'West'];
@@ -136,7 +137,8 @@ function stepWave(dt) {
       const e = spawnEnemy(k, x + rnd(-3, 3) * i, z + rnd(-3, 3) * i, { ward: wardOf(x + rnd(-2, 2) || 1, z + rnd(-2, 2) || 1), cargo: k === 'dropship' ? 3 : 0, hunt: k !== 'dropship' && Math.random() < 0.6, hpK: 1 + (G.wave - 1) * 0.06 });
       if (k === 'boss') { G.boss = e; msg('Warlord', 'Heavy Assault Frame'); snd('growl', { vol: 0.9 }); cap('Boss', 'Heavy assault frame') }
       if (k === 'gunship') snd('ship', { vol: 0.5, x: e.x, z: e.z }) } }
-  if (!G.queue.length && alive === 0) waveClear();
+  // count again: a group that spawned this frame must hold the wave open
+  if (!G.queue.length && !U.list.some(e => e.alive && !e.leave)) waveClear();
 }
 // one upgrade between waves: three cards, tap one (or press 1, 2, 3, or D-pad left, up, right); auto-picks the first if time runs out
 const UPG = [
@@ -179,12 +181,21 @@ const rad = $('radar'), rg = rad.getContext('2d');
 // off-screen threat arrows: one chevron on the screen edge per enemy you can't see, pointing at it
 const THR = [], _v = new THREE.Vector3();
 for (let i = 0; i < 10; i++) { const d = document.createElement('i'); d.className = 'thr'; $('thrs').appendChild(d); THR.push(d) }
+// threat arrows stay in the clear band between the top plates and the weapon cards / touch buttons
+let thrBand = null, thrBandT = -1e9;
+function hudBand(H) {
+  const now = performance.now(); if (thrBand && now - thrBandT < 500 && now >= thrBandT) return thrBand; thrBandT = now;
+  let top = 0, bot = H;
+  for (const id of ['mech', 'wards', 'wave', 'bPause']) { const r = $(id).getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom) }
+  for (const id of ['wpn', 'tbtn']) { const r = $(id).getBoundingClientRect(); if (r.height) bot = Math.min(bot, r.top) }
+  return thrBand = [Math.max(0.2, 1 - 2 * (top + 14) / H), Math.max(0.2, 1 - 2 * (H - bot + 14) / H)];
+}
 function threats() {
-  let n = 0; const W = innerWidth, H = innerHeight;
+  let n = 0; const W = innerWidth, H = innerHeight, [yUp, yDn] = hudBand(H);
   if (G.state === 'play' || G.state === 'break') for (const e of U.list) { if (!e.alive || n >= THR.length) continue;
     _v.set(e.x, (e.fly || 0) + e.hh * 0.5, e.z).project(cam); let x = _v.x, y = _v.y; const behind = _v.z > 1;
     if (!behind && Math.abs(x) < 0.98 && Math.abs(y) < 0.96) continue;
-    if (behind) { x = -x; y = -y } const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.8) || 1; x /= m; y /= m;
+    if (behind) { x = -x; y = -y } const m = Math.max(Math.abs(x) / 0.9, y > 0 ? y / yUp : -y / yDn) || 1; x /= m; y /= m;
     const el = THR[n++], a = Math.atan2(-y * H, x * W), big = e.k.big || e.kind === 'boss';
     el.style.transform = `translate(${(x + 1) / 2 * W}px,${(1 - y) / 2 * H}px) rotate(${a}rad) scale(${big ? 1.35 : 1})`; el.style.display = 'block'; el.classList.toggle('air', !!e.fly) }
   for (let i = n; i < THR.length; i++) THR[i].style.display = 'none';
@@ -212,7 +223,7 @@ function hud(dt) {
 function setState(s) { G.state = s; for (const id of ['title', 'over', 'pause']) $(id).classList.remove('on'); $('hud').classList.toggle('on', s === 'play' || s === 'break') }
 function start() {
   unlock(); clearUnits(); clearFX(); clearLater(); resetCity(); resetPlayer(); U.onLoadout(); G.wave = 0; G.lostMsg = {}; U.score = 0; CITY.collateral = 0;
-  CAM.title = false; setState('break'); G.breakT = 2.5; offer = null; $('upg').classList.remove('on'); P.god = G.bot;
+  CAM.title = false; setState('break'); G.breakT = 1.2; offer = null; $('upg').classList.remove('on'); P.god = G.bot;
   if (SHOWCASE) { later(1.2, () => DE.classList.remove('sc-wait')) }
 }
 let cityReset = null;
