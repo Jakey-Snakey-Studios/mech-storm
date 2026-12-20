@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.6.1 (Dec 20, 2026) Hidden Pointer
+Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
+
 ## 0.6.0 (Dec 20, 2026) Controller Support
 Jacob: "Confirm that all games have controller support and are fully mapped." Mech Storm had none; it now plays start to finish on an Xbox or PlayStation controller.
 - Left stick steers the legs, right stick twists the torso (with the same aim assist as the touch stick; let go and the torso holds its aim).

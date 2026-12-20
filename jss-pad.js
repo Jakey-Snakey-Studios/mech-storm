@@ -21,7 +21,12 @@
     '#jssPadHint{position:fixed;z-index:2147483646;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:14px;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none}' +
     '#jssPadHint span{display:flex;align-items:center;gap:6px}#jssPadHint i{font-style:normal;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#fff;color:#000;display:inline-flex;align-items:center;justify-content:center;font-size:12px}';
   (document.head || document.documentElement).appendChild(css);
-  function pad() { var ps = navigator.getGamepads ? navigator.getGamepads() : []; for (var i = 0; i < ps.length; i++) if (ps[i] && ps[i].connected) return ps[i]; return null }
+  /* Dead Aim 0.4.3 (Jacob: "I could not select anything with the controller on the menu"): the first connected pad was taken, so a lightgun
+     receiver or other device in slot 0 hid the real controller. Prefer a standard-mapped pad, then the one used most recently */
+  function pad() { var ps = navigator.getGamepads ? navigator.getGamepads() : [], best = null;
+    for (var i = 0; i < ps.length; i++) { var p = ps[i]; if (!p || !p.connected) continue; var sp = p.mapping === 'standard', sb = best && best.mapping === 'standard';
+      if (!best || (sp && !sb) || (sp === sb && p.timestamp > best.timestamp)) best = p }
+    return best }
   function vis(e) {
     if (!e || e.disabled || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') return false;
     var r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
@@ -107,4 +112,32 @@
   addEventListener('pointerdown', function (e) { if (e.isTrusted) { S.active = false; focus(null); hint(false) } }, true);
   addEventListener('keydown', function (e) { if (e.isTrusted) { S.active = false; focus(null); hint(false) } }, true);
   requestAnimationFrame(tick);
+})();
+
+/* Studio cursor rule (Jacob, 20 Dec 2026): once a controller or light gun takes over, hide the mouse pointer; a real
+   mouse move brings it back. Only changes count (a newly pressed button, a stick that moved), so a stuck button or a
+   resting axis never hides it. Mouse moves within a second of pad input are ignored: some light guns are a pad and a
+   mouse at once, and the pointer would flicker. Shared as studio/jss-cursor.js and at the end of studio/jss-pad.js. */
+(function () {
+  if (window.__jssCursor) return; window.__jssCursor = 1;
+  var root = document.documentElement, st = document.createElement('style'), prev = {}, padT = -1e9, mx = -1, my = -1;
+  st.textContent = 'html.jss-nocur,html.jss-nocur *{cursor:none!important}'; (document.head || root).appendChild(st);
+  function show() { root.classList.remove('jss-nocur') }
+  addEventListener('pointermove', function (e) {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    var far = mx >= 0 && Math.abs(e.screenX - mx) + Math.abs(e.screenY - my) > 6; mx = e.screenX; my = e.screenY;
+    if (far && performance.now() - padT > 1000) show();
+  }, true);
+  (function tick() {
+    requestAnimationFrame(tick);
+    var ps = navigator.getGamepads ? navigator.getGamepads() : [], hit = false;
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i]; if (!p || !p.connected) continue;
+      var was = prev[p.index] || { b: [], a: [] }, now = { b: [], a: [] };
+      for (var j = 0; j < p.buttons.length; j++) { now.b[j] = !!(p.buttons[j] && p.buttons[j].pressed); if (now.b[j] && !was.b[j] && was.b.length) hit = true }
+      for (var k = 0; k < p.axes.length; k++) { now.a[k] = p.axes[k]; if (was.a.length && Math.abs(p.axes[k] - was.a[k]) > .2 && Math.abs(p.axes[k]) > .3) hit = true }
+      prev[p.index] = now;
+    }
+    if (hit) { padT = performance.now(); root.classList.add('jss-nocur') }
+  })();
 })();
