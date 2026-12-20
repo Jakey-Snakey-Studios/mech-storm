@@ -1,6 +1,6 @@
 // Your mech, the enemy force and every projectile. Lasers are hitscan beams; missiles and rockets are real
 // objects with smoke trails; artillery shells fall from the sky after a telegraph ring.
-import { THREE, S, TOUCH, PHONE, rnd, clamp, lerp, angDiff, load, fit, ARENA, PITCH, CLOCK, shake, hitStop, later } from './core.js';
+import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, lerp, angDiff, load, fit, ARENA, PITCH, CLOCK, shake, hitStop, later } from './core.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { FX, beam, beamHit, muzzle, muzzleLight, tracer, trail, explosion, sparks, dust, ring, flash } from './fx.js';
 import { rayCity, inBuilding, pushOut, hurtBuilding, splashCity, nearestBuilding, edgeDist, wardOf, WARDS, B } from './city.js';
@@ -316,6 +316,9 @@ export function hurtPlayer(d, x, z) {
 }
 
 // ================= enemies =================
+// enemies only shoot at you once they are on screen (a small margin in), so you always see who is firing
+const _os = new THREE.Vector3();
+function onScreen(e) { _os.set(e.x, (e.fly || 0) + e.hh * 0.5, e.z).project(cam); return _os.z < 1 && Math.abs(_os.x) < 0.97 && Math.abs(_os.y) < 0.94 }
 export function spawnEnemy(kind, x, z, o = {}) {
   const k = KIND[kind], m = k.walk ? makeWalker(k.f, k.h) : makeModel(k.f, k.h ? { h: k.h } : { len: k.len });
   const e = { kind, k, m, g: m.g, x, z, vx: 0, vz: 0, yaw: Math.atan2(-x, -z), hp: k.hp * (o.hpK || 1), max: k.hp * (o.hpK || 1), r: k.r, alive: true,
@@ -395,7 +398,7 @@ export function stepEnemies(dt) {
     else { if (spd > 1.5) play(e, e.k.sp > 9 ? 'Run' : 'Walk', 0.25, e.k.sp > 9 ? 0.8 : 1.1); else play(e, 'Idle', 0.25); e.m.mixer.update(dt) }
     // ---- weapons ----
     if (e.k.wpn && e.cd <= 0) { const range = e.k.range, dist = Math.hypot(tx - e.x, tz - e.z);
-      if (dist < range && (e.fly || hasLOS(e, tx, ty, tz))) enemyFire(e, tx, ty, tz, tb, toPlayer); else e.cd = 0.4 }
+      if (dist < range && (!toPlayer || onScreen(e)) && (e.fly || hasLOS(e, tx, ty, tz))) enemyFire(e, tx, ty, tz, tb, toPlayer); else e.cd = 0.4 }
     if (e.beamT > 0) stepBeam(e, dt);
     if (e.burst > 0) stepBurst(e, dt, tx, ty, tz, tb);
   }

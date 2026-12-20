@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.6.3 (Dec 20, 2026) No Shots From Off Screen
+Enemies only shoot at you once they are on screen. Tank (56) and striker (62) range reached past the top and bottom of the view, so hunters shelled you before you could see them. They still close in and still shoot buildings from anywhere.
+
 ## 0.6.2 (Dec 20, 2026) Review 1 Fixes
 From the first Visual Editor bot capture (Mech Storm Review 1).
 - Threat arrows stay in the clear space between the top plates and the weapon cards or touch buttons; they no longer sit on the ward bar or Jump Jets.
