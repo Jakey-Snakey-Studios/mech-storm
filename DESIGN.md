@@ -9,7 +9,7 @@ You are one giant mech against a swarm that keeps growing, in a city you turn in
 1. **Be The Storm.** Dozens of enemies on screen, mowed down in handfuls. Power grows faster than the threat until the last waves.
 2. **The City Is Your Arsenal.** Wrecking buildings is the strongest thing you can do, not a penalty.
 3. **A New Build Every Run.** Frequent three-card picks that stack into combos and evolve.
-4. **Readable On An iPad.** You can always see your mech, what is hitting you and what to pick.
+4. **Built For PC.** Made for the RTX laptop and desktop browsers, played with mouse and keys or a controller. You can always see your mech, what is hitting you and what to pick.
 
 ## The Run
 - **About 15 minutes, 20 waves.** Waves start at 20 s and grow by 5 s per wave to 60 s (Brotato's ramp). Survive all 20 to win; the run ends when STORM-7 is destroyed.
@@ -22,7 +22,7 @@ You are one giant mech against a swarm that keeps growing, in a city you turn in
   - Swarm: new small, cheap units (drones, buggies or infantry), one or two hits each, walking straight at you.
   - Line: today's raiders, strikers, tanks and gunships.
   - Heavies: elites, dropships and the Warlord.
-- **Density targets.** About 30 on screen by wave 5, 60 to 80 mid-run, 100 or more late. That top number has to be proven on the iPad mini 6 before we build content.
+- **Density targets.** About 50 on screen by wave 5, 150 mid-run, 300 or more late, proven on the RTX at 60 fps.
 
 ## Destruction As A Weapon
 - **Topple.** A building that collapses falls away from the hit and crushes everything in its footprint. The Shoulder Charge knocks small buildings straight over.
@@ -43,7 +43,7 @@ You are one giant mech against a swarm that keeps growing, in a city you turn in
 - **Cut:** the wards and "City Held", the Collateral score, separate weapon crates.
 
 ## Build Order
-Each step ends with a bot capture in the Visual Editor and Jacob's iPad pass before the next starts.
+Each step ends with a bot capture in the Visual Editor and Jacob's play on PC before the next starts.
 1. **Swarm test.** One swarm unit that spawns in bulk using shared (instanced) models, plus auto-fire, scrap and level-up cards. Prove 100 or more enemies at 60 fps on the Device Bench.
 2. **Destruction weapon.** Topple and crush, rubble, Shoulder Charge, Overdrive.
 3. **Build content.** 8 weapons, 8 systems, 4 evolutions.
@@ -54,5 +54,6 @@ Each step ends with a bot capture in the Visual Editor and Jacob's iPad pass bef
 1. Wards: cut completely.
 2. Run length: "let's see". Start at about 15 minutes and tune it from play.
 3. Swarm: alien infantry.
+4. Target device: not the iPad mini 6, aim higher. PC first (RTX laptop, desktop browsers, mouse and keys or controller); a lighter touch mode later, if at all.
 
 Sources: Brotato wave and shop wiki, Vampire Survivors design analyses, Halls of Torment reviews, EDF 6 reviews, Red Faction Guerrilla and Brigador destruction design write-ups, Teardown's design talk. No existing mech or kaiju survivors-like makes destruction a weapon, so that's our opening.
