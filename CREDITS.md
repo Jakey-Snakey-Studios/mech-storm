@@ -1,6 +1,7 @@
 # Mech Storm Credits
 
 ## Mechs And Vehicles
+- Alien infantry: Jakey Snakey Studios' alien trooper from Major Invasion, generated with Meshy, animated with Mixamo.
 - STORM-7 (player mech): Jakey Snakey Studios, generated with Meshy and cut into parts in Blender.
 - Enemy mechs (Raider, Striker, Elite and the Warlord boss): Jakey Snakey Studios, generated with Meshy and cut into walking parts in Blender (tools/mechcut).
 - "Mammoth Tank Mk II" by GoobNoob, CC BY 4.0, Sketchfab (heavy tank).

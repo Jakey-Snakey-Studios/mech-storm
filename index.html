@@ -68,7 +68,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var
 #mech{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));padding:8px 12px 9px;width:230px}
 #mech .nm{display:flex;justify-content:space-between;align-items:baseline;font:700 15px Ox;letter-spacing:.08em;color:var(--hz)}#mech .nm em{font:600 13px Sa;color:var(--dim);font-style:normal;letter-spacing:0}
 .bar{height:9px;background:#0a0e12;border:1px solid #29343c;margin-top:5px}.bar i{display:block;height:100%;width:100%;transition:width .12s}
-#hpw i{background:linear-gradient(90deg,#d7e6ee,#fff)}#hpw.low i{background:var(--red)}
+#hpw i{background:linear-gradient(90deg,#d7e6ee,#fff)}#xpw{position:relative;height:7px;margin-top:4px}#xpw i{width:0;background:linear-gradient(90deg,#4fc22a,#a8ff7a)}#xpw b{position:absolute;right:0;top:-15px;font:700 11px Sa;color:#a8ff7a}#hpw.low i{background:var(--red)}
 #lout{display:block;font:600 11px/14px Sa;color:var(--dim);margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lout b{color:var(--hz)}
 @keyframes blink{50%{opacity:.35}}
 #mech .row{display:flex;justify-content:space-between;font:600 13px Sa;color:var(--dim);margin-top:5px}#mech .row b{font:700 16px Ox;color:var(--txt);font-variant-numeric:tabular-nums}
@@ -145,7 +145,7 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="thrs"></div>
 <div id="upg"></div>
 <div id="hud">
-  <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div id="lout"></div>
+  <div id="mech" class="plate"><div class="nm">STORM-7 <em id="hpN">1400</em></div><div class="bar" id="hpw"><i id="hpI"></i></div><div class="bar" id="xpw"><i id="xpI"></i><b id="lvN">Lv 1</b></div><div id="lout"></div>
     <div class="row"><span>Score <b id="sc">0</b></span><span>Collateral <b id="cl">0</b></span></div></div>
   <div id="wards" class="plate"></div>
   <div id="wave" class="plate"><div id="wv">Wave 1</div><small>Hostiles <b id="hs">0</b></small></div>

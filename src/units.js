@@ -6,6 +6,8 @@ import { FX, beam, beamHit, muzzle, muzzleLight, tracer, trail, explosion, spark
 import { rayCity, inBuilding, pushOut, hurtBuilding, splashCity, nearestBuilding, edgeDist, wardOf, WARDS, B } from './city.js';
 import { snd } from './audio.js';
 import { buildRig, stepWalker, kickTorso, resetWalker } from './walker.js';
+import { bakeSwarm, stepAlien, makeGrid, drawSwarm } from './swarm.js';
+const GRID = makeGrid();
 
 const MOD = {};
 const KIND = {
@@ -23,7 +25,8 @@ const WRECK = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1 });
 
 export async function loadUnits() {
   const names = ['storm7', 'raider', 'striker', 'tank-light', 'tank-heavy', 'gunship', 'dropship', 'elite', 'warlord'];
-  await Promise.all(names.map(n => load('assets/m/' + n + '.glb').then(g => { MOD[n] = g; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } }) })));
+  await Promise.all([...names.map(n => load('assets/m/' + n + '.glb').then(g => { MOD[n] = g; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } }) })),
+    load('assets/m/alien.glb').then(bakeSwarm)]);
 }
 // our own mechs (raider, striker, elite, warlord): rigid parts on walker.js, like STORM-7; arms kick back when they fire
 function makeWalker(f, h) {
@@ -336,6 +339,7 @@ export function damage(e, d, x, y, z, splash) {
 function kill(e) {
   e.alive = false; e.deadT = 0; U.kills++; U.score += e.k.score;
   if (U.onKill) U.onKill(e);
+  if (e.sw) { sparks(e.x, 1.6, e.z, 7, [0.55, 1, 0.35], 10, 0.45); if (Math.random() < 0.3) dust(e.x, e.z, 0.5, [0.35, 0.5, 0.25]); return }
   if (['heavy', 'elite', 'boss', 'gunship', 'dropship'].includes(e.kind) ? Math.random() < (e.kind === 'boss' ? 1 : 0.55) : Math.random() < 0.05) later(0.6, () => dropCrate(clamp(e.x, -ARENA + 6, ARENA - 6), clamp(e.z, -ARENA + 6, ARENA - 6)));
   const y = (e.fly || 0) + e.hh * 0.4;
   explosion(e.x, y, e.z, e.k.boom, { debris: true }); if (e.k.big) { later(0.25, () => explosion(e.x + rnd(-3, 3), y + 2, e.z + rnd(-3, 3), e.k.boom * 0.8)); snd('carboom', { vol: 0.8, x: e.x, z: e.z }) }
@@ -358,7 +362,16 @@ function steer(e, tx, tz, dt, stop) {
 }
 function hasLOS(e, tx, ty, tz) { const ey = (e.fly || 0) + e.hh * 0.6; let dx = tx - e.x, dy = ty - ey, dz = tz - e.z; const L = Math.hypot(dx, dy, dz); const h = rayCity(e.x, ey, e.z, dx / L, dy / L, dz / L, L - 2); return !h }
 export function stepEnemies(dt) {
+  GRID.build(U.list);
   for (let i = U.list.length - 1; i >= 0; i--) { const e = U.list[i];
+    if (e.sw) { // alien infantry: cheap run-and-claw, drawn by swarm.js
+      if (!e.alive) { U.list.splice(i, 1); continue }
+      const d = stepAlien(e, dt, P, pushOut, GRID);
+      if (e.leave) { if (Math.abs(e.x) > ARENA + 25 || Math.abs(e.z) > ARENA + 25) { e.alive = false; U.list.splice(i, 1) } continue }
+      // plasma rifle: fires from its ring around you, only once on screen (like every other enemy)
+      e.cd -= dt; if (P.alive && d < e.ring + 3 && e.cd <= 0 && onScreen(e)) { e.cd = rnd(1.2, 1.8);
+        tracer(e.x + Math.sin(e.yaw) * 0.8, 2.6, e.z + Math.cos(e.yaw) * 0.8, P.x + rnd(-2, 2), P.lift + rnd(4, 8), P.z + rnd(-2, 2), [0.5, 1, 0.3], 0.25); hurtPlayer(e.k.dmg, e.x, e.z) }
+      continue }
     if (!e.alive) { e.deadT += dt;
       if (e.fly) { e.vy -= 20 * dt; e.fly = Math.max(0, e.fly + e.vy * dt); e.g.rotation.z += e.spin * dt; e.g.position.y = e.fly; trail(e.x, e.fly + 2, e.z, 1.6, [1, 0.5, 0.2]);
         if (e.fly <= 0 && !e.crashed) { e.crashed = true; explosion(e.x, 1, e.z, e.k.boom * 1.2); splashCity(e.x, 2, e.z, 12, 200, false) } }
@@ -486,6 +499,6 @@ function stepDropship(e, dt) {
   if (e.leave && (Math.abs(e.x) > ARENA + 60 || Math.abs(e.z) > ARENA + 60)) { e.alive = false; e.deadT = 99 }
   for (const s of [-1, 1]) { const c = Math.cos(e.yaw), sn = Math.sin(e.yaw); if (Math.random() < 0.6) FX.glow.add({ x: e.x + c * s * 6, y: e.fly - 1, z: e.z - sn * s * 6, life: 0.06, s0: 3, s1: 2, c: [0.6, 0.8, 1], a0: 0.7, a1: 0 }) }
 }
-export function stepUnits(dt, inp) { stepPlayer(dt, inp); stepEnemies(dt); stepMissiles(dt); stepBolts(dt); stepShots(dt); stepStrikes(dt) }
-export function clearUnits() { for (const e of U.list) S.remove(e.g); U.list.length = 0; U.shots.length = 0; U.missiles.length = 0; U.strikes.length = 0; U.bolts.length = 0; clearCrates(); U.kills = 0; U.score = 0 }
+export function stepUnits(dt, inp) { stepPlayer(dt, inp); stepEnemies(dt); drawSwarm(U.list); stepMissiles(dt); stepBolts(dt); stepShots(dt); stepStrikes(dt) }
+export function clearUnits() { for (const e of U.list) S.remove(e.g); U.list.length = 0; drawSwarm(U.list); U.shots.length = 0; U.missiles.length = 0; U.strikes.length = 0; U.bolts.length = 0; clearCrates(); U.kills = 0; U.score = 0 }
 export { KIND };
