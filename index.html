@@ -46,7 +46,7 @@
 <title>Mech Storm</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Mech Storm"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.6.4","./src/city.js":"./src/city.js?v=0.6.4","./src/core.js":"./src/core.js?v=0.6.4","./src/fx.js":"./src/fx.js?v=0.6.4","./src/game.js":"./src/game.js?v=0.6.4","./src/smash.js":"./src/smash.js?v=0.6.4","./src/units.js":"./src/units.js?v=0.6.4","./src/walker.js":"./src/walker.js?v=0.6.4"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.7.0","./src/city.js":"./src/city.js?v=0.7.0","./src/core.js":"./src/core.js?v=0.7.0","./src/fx.js":"./src/fx.js?v=0.7.0","./src/game.js":"./src/game.js?v=0.7.0","./src/smash.js":"./src/smash.js?v=0.7.0","./src/units.js":"./src/units.js?v=0.7.0","./src/walker.js":"./src/walker.js?v=0.7.0"}}</script>
 <style>
 /* Mech Storm: a mech cockpit read-out. Gunmetal plates, hazard orange for your systems, laser cyan for your fire,
    signal red for hostiles, ward green for the city. Fonts: Oxanium (display) + Saira Semi Condensed (interface). */
@@ -64,7 +64,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px rgba(255,50,30,.5)}#hurt.on{animation:hurt .3s ease-out}
 @keyframes hurt{0%{opacity:1}100%{opacity:0}}
 .plate{background:linear-gradient(165deg,rgba(28,37,45,.9),rgba(11,15,19,.86));border:1px solid var(--edge);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
-#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}#hud.on{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
+/* PC: the HUD, cards and menus are drawn for 1080p and scale up on bigger screens (2560x1440 = 1.33); --ui is set in core.js */
+html:not(.touch) #hud,html:not(.touch) #upg,html:not(.touch) #title,html:not(.touch) #pause,html:not(.touch) #over{zoom:var(--ui,1)}#hud.on{display:block}
 #mech{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));padding:8px 12px 9px;width:230px}
 #mech .nm{display:flex;justify-content:space-between;align-items:baseline;font:700 15px Ox;letter-spacing:.08em;color:var(--hz)}#mech .nm em{font:600 13px Sa;color:var(--dim);font-style:normal;letter-spacing:0}
 .bar{height:9px;background:#0a0e12;border:1px solid #29343c;margin-top:5px}.bar i{display:block;height:100%;width:100%;transition:width .12s}
@@ -89,7 +91,7 @@ html.touch #radar{width:104px;height:104px;top:calc(max(10px,env(safe-area-inset
 @keyframes fl{0%{opacity:0;transform:translate(-50%,8px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-22px)}}
 /* desktop weapon strip */
 #wpn{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px}
-.w{width:142px;padding:7px 10px 8px;position:relative;font:600 13px Sa;color:var(--dim)}.w b{display:block;font:700 15px Ox;color:var(--txt);letter-spacing:.04em}
+.w{width:156px;padding:7px 10px 8px;position:relative;font:600 13px Sa;color:var(--dim)}.w b{display:block;font:700 15px Ox;color:var(--txt);letter-spacing:.04em}
 .w kbd{position:absolute;right:8px;top:7px;font:700 12px Ox;color:var(--hz);border:1px solid #5a3d1e;padding:0 5px}
 .w::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:calc(var(--k,1)*100%);background:var(--hz)}.w.rdy::after{background:var(--cy)}.w.rdy b{color:var(--cy)}
 html.touch #wpn{display:none}
@@ -171,7 +173,7 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="load"><b>MECH <span>STORM</span></b><div id="ld"><i id="ldI"></i></div></div>
 <script>document.getElementById('ver').onclick=function(){document.getElementById('chg').classList.toggle('on')}</script>
 <script src="jss-pad.js?v=0.6.1"></script>
-<script type="module" src="src/game.js?v=0.6.4"></script>
+<script type="module" src="src/game.js?v=0.7.0"></script>
 <script>window.JSS_CFG={slug:'mech-storm',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

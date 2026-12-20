@@ -9,12 +9,14 @@ export const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
 // an iPad says it is a Mac (and reports a fine pointer with a keyboard or trackpad attached), so count touch points too
 const IPAD = navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || navigator.userAgent);
-export let TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window || IPAD;
+// the primary pointer decides, not touch support: a Windows laptop with a touchscreen reports 'ontouchstart' but is a mouse-and-keyboard PC
+export let TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || IPAD;
 export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
 export const SHOWCASE = /showcase/.test(location.hash);
 document.documentElement.classList.toggle('touch', TOUCH);
-// any device that turns out to have a finger on the screen gets the touch controls from that moment on
-if (!TOUCH) addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !TOUCH) { TOUCH = true; document.documentElement.classList.add('touch') } }, { capture: true });
+// a finger on the screen switches to the touch controls; moving a mouse switches back (touchscreen laptops, iPad with a trackpad)
+if (!TIER) { addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !TOUCH) { TOUCH = true; document.documentElement.classList.add('touch') } }, { capture: true });
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && TOUCH && (e.movementX || e.movementY)) { TOUCH = false; document.documentElement.classList.remove('touch') } }, { capture: true }) }
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -52,6 +54,9 @@ export function fitView() {
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', fitView); fitView();
+// PC screens above 1080p scale the HUD up (index.html applies --ui when not on touch)
+function uiScale() { document.documentElement.style.setProperty('--ui', Math.min(2, Math.max(1, Math.min(innerHeight / 1080, innerWidth / 1920))).toFixed(3)) }
+addEventListener('resize', uiScale); uiScale();
 const PR_MIN = TOUCH ? 0.9 : LITE ? 0.75 : 1;
 export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 

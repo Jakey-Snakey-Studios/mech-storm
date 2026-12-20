@@ -5,14 +5,15 @@ Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on t
 Stage: Vertical Slice (0.1.0, Dec 14, 2026).
 
 ## P1 (Fix Now)
+- [x] PC-first pass: Full/Lite graphics tiers, touchscreen laptops play as PCs (mouse aim, no touch sticks), HUD scales above 1080p, checked at 1920x1080 and 2560x1440 (0.7.0, branch rework/horde)
 - [x] Review 1 fixes: threat arrows off the HUD, wave cleared too early, slow start (0.6.2)
 - [x] Enemies fired at you from off screen: they now hold fire on you until on screen (0.6.3)
 - [ ] Wave goals every third wave (save a landmark, stop a dropship landing, escort a convoy)
 - [ ] Shoulder-charge through small buildings
 - [x] Enemy walkers on the rigid-part walker: our own Raider, Striker, Elite and Warlord (0.4.0)
 - [ ] Arm recoil for STORM-7: cut its arms off the torso so each cannon kicks (enemy mechs have it since 0.4.0)
-- [ ] Jacob's first device pass (iPhone and iPad): twin-stick feel, aim assist, readability, frame rate
-- [ ] Touch budget check on a real iPad (draw calls and triangles in a full fight)
+- [ ] Jacob's first PC pass on the RTX laptop (mouse and keys, then controller): feel, aim assist, readability, frame rate. Touch is a check, not the gate
+- [ ] Lite tier check on the Intel UHD (forced `?tier=lite` runs clean on the RTX; not yet run on the Intel chip itself)
 
 ## P2 (Next)
 - [ ] Better player mech model (Sketchfab "Medium Mech Striker", 41 animations) once a Sketchfab key is set

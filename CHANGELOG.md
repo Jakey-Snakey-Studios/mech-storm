@@ -1,5 +1,15 @@
 # Mech Storm Changelog
 
+## 0.7.0 (In Progress, Branch rework/horde) Horde Rework Step 1 And PC First
+Not live yet: the rework ships once step 1 passes Jacob's play on PC.
+- Alien infantry swarm drawn with shared models, guns that fire on their own, scrap as XP and level-up cards (rework step 1).
+- PC first (Jacob, Dec 20). A gaming GPU (NVIDIA, AMD, Apple) gets the Full tier: up to 320 aliens with shadows, 4096 sun shadow map, 8x texture filtering, antialiasing, 1.25 render scale. Intel graphics, software renderers and touch devices get Lite (120 aliens, lighter shadows and particles). `?tier=full` or `?tier=lite` forces one.
+- Touchscreen laptops now count as PCs. The game used to treat any screen that supports touch as a tablet, which on a touch-enabled Windows laptop turned off mouse aim, showed the touch sticks and dropped to Lite. The main pointer now decides; a finger on the screen switches to touch controls and moving the mouse switches back.
+- HUD, level-up cards and menus scale with the screen on PC: drawn for 1920x1080 and 1.33x at 2560x1440 (they stayed 1080p-sized before, so tiny on a 1440p monitor). The weapon keys bar is a little wider, so the Space chip no longer runs into "Jump Jets".
+- Frame rate (headless Chrome on the RTX 4060, Full tier, 320 aliens forced): 2560x1440 holds 60 fps once the swarm is full; 1920x1080 measured 42 to 60 while other sessions were loading the same GPU. Jacob's own play on PC is the sign-off.
+- Fixed: the swarm could be culled from the camera while still casting shadows (ghost shadows). A `//` note in the middle of a line had swallowed the code after it.
+- `tools/pccheck.mjs`: headless PC check (needs `playwright-core`; set `MS_ROOT` when running it from another folder): touchscreen-laptop detection, HUD layout at desktop sizes, Full-tier frame rate on the RTX).
+
 ## 0.6.4 (Dec 20, 2026) Dropship Facing
 Jacob: "There's a ship flying around backwards in the sky." The dropship model's nose points -Z while the game treats +Z as forward, so it flew tail first. Enemy types can now carry a `turn` to face their model the right way; `tools/nose.mjs` prints where a model's cockpit and tail parts sit.
 
