@@ -1,7 +1,12 @@
 // Recorded sounds only (Sonniss GDC bundles and Pole Position's Warfare library from Jacob's Game Assets; see CREDITS.md).
 // Every file is mono and loudness-normalised. Groups play round-robin with small pitch and level changes.
 import { CAM } from './core.js';
-const AC = new (window.AudioContext || window.webkitAudioContext)();
+// no Web Audio (some test browsers): a silent stand-in whose every node and param is a no-op, so the game still runs
+function silentAC() { const any = () => new Proxy(function () {}, { get: (t, k) => k === 'value' ? 0 : k === 'connect' ? (() => any()) : any(), apply: () => any() });
+  return { state: 'closed', currentTime: 0, destination: any(), resume() {}, suspend() {}, decodeAudioData: (b, ok, no) => no && no(new Error('no audio')),
+    createGain: any, createDynamicsCompressor: any, createBufferSource: any, createStereoPanner: null } }
+const ACtor = window.AudioContext || window.webkitAudioContext;
+let AC; try { AC = ACtor ? new ACtor() : silentAC() } catch { AC = silentAC() }
 const master = AC.createGain(); master.gain.value = 0.9;
 const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
 master.connect(comp).connect(AC.destination);

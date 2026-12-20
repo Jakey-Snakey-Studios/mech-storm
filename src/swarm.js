@@ -33,7 +33,7 @@ export function bakeSwarm(gltf) {
     for (const nm of ['uv', 'normal']) if (sm.geometry.attributes[nm]) g.setAttribute(nm, sm.geometry.attributes[nm].clone());
     if (sm.geometry.index) g.setIndex(sm.geometry.index.clone());
     g.computeVertexNormals(); g.computeBoundingSphere(); g.boundingSphere.radius = 1e5; // instances spread over the city
-    const im = new THREE.InstancedMesh(g, mats[j], MAX); im.count = 0; im.castShadow = true; im.frustumCulled = false;
+    const im = new THREE.InstancedMesh(g, mats[j], MAX); im.count = 0; im.castShadow = false; // no shadow pass: halves the swarm's triangles on iPad im.frustumCulled = false;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); S.add(im); return im }));
   mixer.stopAllAction(); ready = true;
 }
