@@ -19,6 +19,7 @@ Stage: Vertical Slice (0.1.0, Dec 14, 2026).
 - [ ] Home-screen icon art (0.1.0 uses a gameplay crop)
 
 ## Done
+- [x] Controller support: twin-stick play, triggers and bumpers for weapons, D-pad upgrade pick, every menu on the pad (0.6.0). Still to do: a real-pad check by Jacob
 - [x] Remove overheat; Void Ace weapons (bolts, lock-on, crates, Mk levels, turrets); wider camera (0.3.0)
 - [x] Mech feel rebuild: own STORM-7, tank legs, turret torso, planted feet, shared heat and shutdown, stomp, upgrades, faster first contact (0.2.0)
 - [x] Playtest fixes: torso spin, missile damage to buildings, city edge, enemies off screen (0.1.1)

@@ -1,5 +1,14 @@
 # Mech Storm Changelog
 
+## 0.6.0 (Dec 20, 2026) Controller Support
+Jacob: "Confirm that all games have controller support and are fully mapped." Mech Storm had none; it now plays start to finish on an Xbox or PlayStation controller.
+- Left stick steers the legs, right stick twists the torso (with the same aim assist as the touch stick; let go and the torso holds its aim).
+- Right trigger fires the guns, RB fires missiles, LB calls artillery, A or the left trigger fires the jump jets, Start pauses.
+- Between waves, D-pad left, up and right take upgrade cards 1, 2 and 3; the cards show the arrows while you play on the pad.
+- Every menu works on the pad: the D-pad or left stick moves a glowing frame, A selects, B goes back, Start deploys from the title, redeploys from game over and resumes from pause. A on the version number opens the change list.
+- While the pad is in use the weapon bar shows RT, RB, LB and A (R2, R1, L1 and Cross on PlayStation), the mouse reticle hides, and the title screen lists the controller map. Touching the screen, clicking or pressing a key hands control straight back.
+- Fixed: the upgrade cards could stay on screen over the game over screen or the title if you died or quit during a break.
+
 ## 0.5.2 (Dec 18, 2026) iPad Touch And Clean Debris
 - iPad touch controls: an iPad that reports itself as a Mac (its normal Safari setting, or with a keyboard or trackpad attached) now gets the thumb sticks and buttons. Any screen also switches to touch controls the moment a finger touches it.
 - Debris from falling buildings lands on the pavement or down on the road (it used to hover over the road) and bounces off the buildings next door instead of passing through them.

@@ -104,8 +104,8 @@ export function stepPlayer(dt, inp) {
   // ---- torso ----
   let dirX = inp.ax, dirZ = inp.az; const al = Math.hypot(dirX, dirZ);
   if (al > 0.1) { dirX /= al; dirZ /= al } else { dirX = Math.sin(P.aim); dirZ = Math.cos(P.aim) }
-  const lock = (inp.firing || inp.assist) ? aimAssist(P.x, P.z, dirX, dirZ, TOUCH ? 0.42 : 0.2, LASER_RANGE + 5) : null; P.lock = lock;
-  if (lock && TOUCH) { const dx = lock.x - P.x, dz = lock.z - P.z, d = Math.hypot(dx, dz); dirX = dx / d; dirZ = dz / d }
+  const lock = (inp.firing || inp.assist) ? aimAssist(P.x, P.z, dirX, dirZ, TOUCH || inp.pad ? 0.42 : 0.2, LASER_RANGE + 5) : null; P.lock = lock;
+  if (lock && (TOUCH || inp.pad)) { const dx = lock.x - P.x, dz = lock.z - P.z, d = Math.hypot(dx, dz); dirX = dx / d; dirZ = dz / d }
   const aiming = al > 0.1 || inp.firing || !!lock;
   const tw = aiming ? Math.atan2(dirX, dirZ) : P.yaw;
   P.aim += clamp(angDiff(P.aim, tw), -TWIST * P.act * dt * (aiming ? 1 : 0.5), TWIST * P.act * dt * (aiming ? 1 : 0.5));

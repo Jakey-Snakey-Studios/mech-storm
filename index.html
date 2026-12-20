@@ -46,7 +46,7 @@
 <title>Mech Storm</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Mech Storm"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.5.2","./src/city.js":"./src/city.js?v=0.5.2","./src/core.js":"./src/core.js?v=0.5.2","./src/fx.js":"./src/fx.js?v=0.5.2","./src/game.js":"./src/game.js?v=0.5.2","./src/smash.js":"./src/smash.js?v=0.5.2","./src/units.js":"./src/units.js?v=0.5.2","./src/walker.js":"./src/walker.js?v=0.5.2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.6.0","./src/city.js":"./src/city.js?v=0.6.0","./src/core.js":"./src/core.js?v=0.6.0","./src/fx.js":"./src/fx.js?v=0.6.0","./src/game.js":"./src/game.js?v=0.6.0","./src/smash.js":"./src/smash.js?v=0.6.0","./src/units.js":"./src/units.js?v=0.6.0","./src/walker.js":"./src/walker.js?v=0.6.0"}}</script>
 <style>
 /* Mech Storm: a mech cockpit read-out. Gunmetal plates, hazard orange for your systems, laser cyan for your fire,
    signal red for hostiles, ward green for the city. Fonts: Oxanium (display) + Saira Semi Condensed (interface). */
@@ -114,7 +114,7 @@ html.touch #wave{top:max(10px,env(safe-area-inset-top))}
 .btn{pointer-events:auto;font:700 18px Ox;letter-spacing:.1em;color:#111;background:var(--hz);border:none;padding:14px 38px;cursor:pointer;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);margin:5px}
 .btn.alt{background:#26313a;color:var(--txt)}
 #help{margin-top:22px;font:500 14px/1.55 Sa;color:#b4bec4;text-shadow:0 1px 6px #000;max-width:620px}#help b{color:var(--hz);font-weight:700}
-html.touch #help .k{display:none}html:not(.touch) #help .t{display:none}
+html.touch #help .k{display:none}html:not(.touch) #help .t{display:none}html.pad #help .k,html.pad #help .t{display:none}html:not(.pad) #help .p{display:none}html.pad #ret{display:none!important}
 #best{font:700 15px Ox;color:var(--cy);margin-top:10px;min-height:18px}
 #ver{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font:600 13px Sa;color:var(--dim);pointer-events:auto;cursor:pointer}
 #chg{display:none;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:40px;max-width:420px;text-align:left;padding:10px 14px;font:500 13px/1.45 Sa;color:#c4ccd1}#chg.on{display:block}#chg b{color:var(--hz)}
@@ -159,17 +159,19 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="touch"><div class="stk" id="stL"><i></i></div><div class="stk" id="stR"><i></i></div></div>
 <div id="tbtn"><div class="tb" id="bJmp"><span>Jump</span></div><div class="tb" id="bStr"><span>Artillery</span></div><div class="tb" id="bMsl"><span>Missiles</span></div></div>
 <div id="title" class="scr"><div id="logo">MECH <span>STORM</span></div><div id="tag">Hold The City. Fire Everything. Mind The Collateral.</div>
-  <button class="btn" id="bDeploy">Deploy</button><div id="best"></div>
+  <button class="btn primary" id="bDeploy">Deploy</button><div id="best"></div>
   <div id="help"><span class="k"><b>WASD</b> Steer The Legs · <b>Mouse</b> Twist The Torso · <b>Hold Left Click</b> Lasers · <b>Right Click</b> Missiles · <b>Q</b> Artillery · <b>Space</b> Jump Jets · <b>Esc</b> Pause · Heavies Drop Weapon Crates</span>
+    <span class="p"><b>Left Stick</b> Steers The Legs · <b>Right Stick</b> Twists The Torso · <b>RT</b> Guns · <b>RB</b> Missiles · <b>LB</b> Artillery · <b>A</b> Or <b>LT</b> Jump Jets · <b>Start</b> Pause · <b>D-Pad</b> Picks An Upgrade</span>
     <span class="t"><b>Left Thumb</b> Steers The Legs · <b>Right Thumb</b> Twists The Torso And Fires · Buttons For <b>Missiles</b>, <b>Artillery</b> And <b>Jump Jets</b></span><br>
     Enemies go for the buildings. Every ward you keep standing scores at the end of a wave; every building you knock down yourself costs you.</div>
-  <div id="ver"></div><div id="chg" class="plate"></div></div>
+  <div id="ver" data-pad></div><div id="chg" class="plate"></div></div>
 <div id="pause" class="scr"><div style="font:800 clamp(36px,7vw,72px)/1 Ox;letter-spacing:.04em">Paused</div><div style="margin:20px 0"><button class="tg" id="tgMus">Music</button><button class="tg" id="tgSfx">Sound</button></div>
-  <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bMenu">Main Menu</button><button class="btn alt" id="bQuit2">Quit</button></div>
-<div id="over" class="scr"><div id="ovT"></div><div id="ovS"></div><div id="ovB"></div><div><button class="btn" id="bAgain">Redeploy</button><button class="btn alt" id="bQuit">Quit</button></div></div>
+  <button class="btn primary" id="bResume">Resume</button><button class="btn alt" id="bMenu">Main Menu</button><button class="btn alt" id="bQuit2">Quit</button></div>
+<div id="over" class="scr"><div id="ovT"></div><div id="ovS"></div><div id="ovB"></div><div><button class="btn primary" id="bAgain">Redeploy</button><button class="btn alt" id="bQuit">Quit</button></div></div>
 <div id="load"><b>MECH <span>STORM</span></b><div id="ld"><i id="ldI"></i></div></div>
 <script>document.getElementById('ver').onclick=function(){document.getElementById('chg').classList.toggle('on')}</script>
-<script type="module" src="src/game.js?v=0.5.2"></script>
+<script src="jss-pad.js?v=0.6.0"></script>
+<script type="module" src="src/game.js?v=0.6.0"></script>
 <script>window.JSS_CFG={slug:'mech-storm',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

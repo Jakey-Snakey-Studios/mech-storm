@@ -7,8 +7,8 @@ import * as UN from './units.js';
 import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND, BASE, wname } from './units.js';
 import { loadSfx, snd, unlock, music, pauseAudio, setMusicOn, setSfxVol, stepAmbience, AUDIO } from './audio.js';
 
-const VERSION = '0.5.2';
-const CHANGES = [['0.5.2', 'iPad touch controls fixed: an iPad that reports itself as a Mac now gets the thumb sticks, and any screen switches to touch controls the moment you touch it. Falling debris lands on the pavement or the road and bounces off the buildings next door instead of passing through them, rubble crumbles away instead of sinking through the street, and buildings no longer flicker where they meet the pavement.'], ['0.5.0', 'Buildings now break apart. Heavy hits knock chunks out of the walls where they land, and a building that falls topples away from the blast and comes down in pieces that tumble, pile up in the street and kick up dust.'], ['0.4.0', 'A new enemy force built for Mech Storm in black and blood red: the quick Raider with twin autocannons, the Striker with shoulder rocket boxes, the spiked Elite with its siege cannon, and the Warlord boss with a gatling, a plasma cannon and missile racks. They walk like STORM-7, feet planted and torsos turning to aim, their guns kick when they fire, and wrecks slump and burn.'], ['0.3.1', 'Updates now always load in full: the game no longer mixes a new page with older cached code.'], ['0.3.0', 'No more overheating. Weapons from Void Ace: fast glowing bolts aimed at the lead point, missile lock-on, and weapon crates from heavy enemies with four guns, three launchers and two shoulder turrets, each up to Mk III. Wider camera.'], ['0.2.0', 'A new STORM-7 built for Mech Storm, walking like a mech: the legs steer like a tank and plant every footfall, the torso is a turret that twists toward your aim. Shared heat with a shutdown, stomping, an upgrade between waves, and enemies reach you faster.'], ['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
+const VERSION = '0.6.0';
+const CHANGES = [['0.6.0', 'Controller support for Xbox and PlayStation pads. Left stick steers the legs, right stick twists the torso, right trigger fires the guns, RB missiles, LB artillery, A or the left trigger fires the jump jets and Start pauses. The D-pad picks an upgrade card between waves, and every menu works with the D-pad, A and B.'], ['0.5.2', 'iPad touch controls fixed: an iPad that reports itself as a Mac now gets the thumb sticks, and any screen switches to touch controls the moment you touch it. Falling debris lands on the pavement or the road and bounces off the buildings next door instead of passing through them, rubble crumbles away instead of sinking through the street, and buildings no longer flicker where they meet the pavement.'], ['0.5.0', 'Buildings now break apart. Heavy hits knock chunks out of the walls where they land, and a building that falls topples away from the blast and comes down in pieces that tumble, pile up in the street and kick up dust.'], ['0.4.0', 'A new enemy force built for Mech Storm in black and blood red: the quick Raider with twin autocannons, the Striker with shoulder rocket boxes, the spiked Elite with its siege cannon, and the Warlord boss with a gatling, a plasma cannon and missile racks. They walk like STORM-7, feet planted and torsos turning to aim, their guns kick when they fire, and wrecks slump and burn.'], ['0.3.1', 'Updates now always load in full: the game no longer mixes a new page with older cached code.'], ['0.3.0', 'No more overheating. Weapons from Void Ace: fast glowing bolts aimed at the lead point, missile lock-on, and weapon crates from heavy enemies with four guns, three launchers and two shoulder turrets, each up to Mk III. Wider camera.'], ['0.2.0', 'A new STORM-7 built for Mech Storm, walking like a mech: the legs steer like a tank and plant every footfall, the torso is a turret that twists toward your aim. Shared heat with a shutdown, stomping, an upgrade between waves, and enemies reach you faster.'], ['0.1.1', 'Torso locked to the legs: the whole mech turns toward your aim at a heavy, steady rate. Missiles now wreck buildings. A perimeter wall with checkpoint gates rings the city. Most enemies now hunt you down, and red arrows on the screen edge point to enemies you cannot see.'], ['0.1.0', 'First playable: one city of four wards, your mech with twin lasers, missile salvos, artillery and jump jets; raiders, strikers, tanks, gunships, dropships, elites and a boss every fifth wave.']];
 export const G = { state: 'load', wave: 0, queue: [], spawnT: 0, breakT: 0, edges: [0, 1], paused: false, bot: SHOWCASE, best: +(localStorage.msBest || 0), boss: null, lostMsg: {} };
 const DE = document.documentElement;
 DE.classList.toggle('showcase', SHOWCASE); if (SHOWCASE) DE.classList.add('sc-wait');
@@ -46,8 +46,47 @@ function readInput() {
   INP.mx = mx; INP.mz = mz;
   if (STK.R.id >= 0) { const l = Math.hypot(STK.R.dx, STK.R.dy); INP.ax = STK.R.dx; INP.az = STK.R.dy; INP.firing = l > 0.25; INP.assist = true }
   else if (TOUCH) { INP.ax = INP.az = 0; INP.firing = false; INP.assist = false }
+  INP.pad = false;
+  if (padOn && padGp) { // controller: wins over the mouse while it was the last thing used
+    const gp = padGp, ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82 };
+    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3); if (lx || ly) { INP.mx = lx; INP.mz = ly }
+    if (Math.hypot(rx, ry) > 0.2) { INP.ax = rx; INP.az = ry } else INP.ax = INP.az = 0; // stick at rest: the torso holds its aim
+    const rt = gp.buttons[7] ? gp.buttons[7].value || (gp.buttons[7].pressed ? 1 : 0) : 0;
+    INP.firing = rt > 0.25 || !!K.KeyJ; INP.assist = true; INP.aimPt = null; INP.pad = true; return;
+  }
   if (!TOUCH && mouse) { const g = groundPoint(mouse[0], mouse[1]); if (g) { INP.aimPt = g; INP.ax = g[0] - P.x; INP.az = g[1] - P.z } INP.firing = mouseDown || !!K.KeyJ; INP.assist = true }
 }
+// ---- game controller (standard mapping): sticks, RT guns, RB missiles, LB artillery, A or LT jump jets, Start pause,
+// D-pad left / up / right takes upgrade card 1 / 2 / 3. Menus are driven by the studio pad kit (jss-pad.js).
+const PADP = []; let padOn = false, padGp = null, padGrace = 0;
+const KBD = [...document.querySelectorAll('#wpn kbd')], KEYS = KBD.map(k => k.textContent);
+const cardKey = i => padOn ? ['\u25c0', '\u25b2', '\u25b6'][i] : String(i + 1);
+function padGlyphs() {
+  const g = window.JSSPAD && JSSPAD.ps ? ['R2', 'R1', 'L1', '\u2715'] : ['RT', 'RB', 'LB', 'A'];
+  KBD.forEach((k, i) => k.textContent = padOn ? g[i] : KEYS[i]);
+  document.querySelectorAll('#upg .uc b').forEach((b, i) => b.textContent = cardKey(i));
+}
+function padTick() { // every frame, paused or not, so presses that a menu used never leak into play
+  const J = window.JSSPAD, gp = !SHOWCASE && J ? J.pad() : null;
+  const on = !!gp && (J.active || gp.buttons.some(x => x.pressed) || gp.axes.some(v => Math.abs(v) > 0.5)) && !G.bot; // a press counts even before the kit sees it
+  padGp = gp;
+  if (on !== padOn) { padOn = on; DE.classList.toggle('pad', on); padGlyphs(); if (!on) { INP.firing = false; INP.mx = INP.mz = INP.ax = INP.az = 0 } }
+  if (!gp) { PADP.length = 0; return }
+  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), e = i => b(i) && !PADP[i];
+  if (on && (G.state === 'play' || G.state === 'break') && !G.paused) {
+    if (e(9)) { pause(true); padGrace = performance.now() + 300 }
+    else {
+      if (offer) { if (e(14)) takeUpgrade(0); else if (e(12) || e(13)) takeUpgrade(1); else if (e(15)) takeUpgrade(2) }
+      if (e(5)) INP.missile = true; if (e(4)) INP.strike = true; if (e(0) || e(6)) INP.jump = true;
+    }
+  }
+  for (let i = 0; i < gp.buttons.length; i++) PADP[i] = b(i);
+}
+window.JSS_PAD = {
+  playing: () => SHOWCASE || ((G.state === 'play' || G.state === 'break') && !G.paused) || performance.now() < padGrace,
+  start: () => { if (G.paused) pause(false); else if (G.state === 'title') $('bDeploy').click(); else if (G.state === 'over') $('bAgain').click() },
+  back: () => { const c = $('chg'); if (c.classList.contains('on')) { c.classList.remove('on'); return true } return false }
+};
 // the showcase bot: keeps a fighting distance from the nearest threat, strafes, fires everything
 let botSide = 1, botT = 0;
 function botInput() {
@@ -98,7 +137,7 @@ function stepWave(dt) {
       if (k === 'gunship') snd('ship', { vol: 0.5, x: e.x, z: e.z }) } }
   if (!G.queue.length && alive === 0) waveClear();
 }
-// one upgrade between waves: three cards, tap one (or press 1, 2, 3); auto-picks the first if time runs out
+// one upgrade between waves: three cards, tap one (or press 1, 2, 3, or D-pad left, up, right); auto-picks the first if time runs out
 const UPG = [
   ['Autoloader', 'Missiles reload 20 % faster', () => P.reload *= 0.8],
   ['Missile Racks', '+4 missiles per salvo', () => P.extraMsl += 4],
@@ -110,7 +149,7 @@ let offer = null;
 function offerUpgrades() {
   const pool = UPG.slice().sort(() => Math.random() - 0.5); offer = pool.slice(0, 3);
   if (G.bot || SHOWCASE) { offer[0][2](); offer = null; return }
-  $('upg').innerHTML = '<div class="uh">Choose An Upgrade</div>' + offer.map((u, i) => `<button class="uc" data-i="${i}"><b>${i + 1}</b><span>${u[0]}</span><i>${u[1]}</i></button>`).join('');
+  $('upg').innerHTML = '<div class="uh">Choose An Upgrade</div>' + offer.map((u, i) => `<button class="uc" data-i="${i}"><b>${cardKey(i)}</b><span>${u[0]}</span><i>${u[1]}</i></button>`).join('');
   $('upg').classList.add('on');
 }
 function takeUpgrade(i) { if (!offer || !offer[i]) return; offer[i][2](); msg(offer[i][0], offer[i][1]); offer = null; $('upg').classList.remove('on'); snd('poweron', { vol: 0.5 }) }
@@ -178,7 +217,7 @@ function start() {
 let cityReset = null;
 function resetCity() { if (cityReset) cityReset() }
 function gameOver(why) {
-  setState('over'); music(null);
+  setState('over'); music(null); offer = null; $('upg').classList.remove('on');
   const best = Math.max(G.best, U.score); const nb = U.score > G.best; G.best = best; localStorage.msBest = best;
   $('ovT').textContent = why; $('ovS').innerHTML = `<div><b>${G.wave}</b>Wave</div><div><b>${Math.max(0, U.score).toLocaleString()}</b>Score</div><div><b>${U.kills}</b>Kills</div><div><b>${CITY.fallen}</b>Buildings Lost</div>`;
   $('ovB').textContent = nb ? 'New Best!' : 'Best ' + best.toLocaleString(); $('over').classList.add('on');
@@ -195,7 +234,7 @@ $('tgMus').addEventListener('click', e => { const on = e.target.classList.toggle
 $('tgSfx').addEventListener('click', e => { const on = e.target.classList.toggle('off'); setSfxVol(on ? 0 : 1); localStorage.msSfx = on ? 0 : 1 });
 if (localStorage.msMus === '0') { $('tgMus').classList.add('off'); setMusicOn(false) } if (localStorage.msSfx === '0') { $('tgSfx').classList.add('off'); setSfxVol(0) }
 $('ver').textContent = 'v' + VERSION; $('chg').innerHTML = CHANGES.map(([v, t]) => `<p><b>${v}</b> ${t}</p>`).join('');
-function toTitle() { setState('title'); $('title').classList.add('on'); CAM.title = true; music(null); $('best').textContent = G.best ? 'Best ' + G.best.toLocaleString() : '' }
+function toTitle() { setState('title'); offer = null; $('upg').classList.remove('on'); $('title').classList.add('on'); CAM.title = true; music(null); $('best').textContent = G.best ? 'Best ' + G.best.toLocaleString() : '' }
 
 // ================= loop =================
 let acc = 16.6, prevRaf = performance.now(), last = performance.now(), slow = 0, fpsN = 0, fpsT = 0;
@@ -206,6 +245,7 @@ function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   fpsN++; fpsT += dt; if (fpsT > 1) { STATS.fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (STATS.fps < 40 && G.state === 'play') { if (++slow > 3) { lowerRes(); slow = 0 } } else slow = 0 }
   if (G.state === 'load') return;
+  padTick();
   if (G.paused) { draw(); return }
   if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 }
   CLOCK.t += dt; stepLater(); beginFX();
