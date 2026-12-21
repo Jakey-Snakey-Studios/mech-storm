@@ -1,5 +1,12 @@
 # Mech Storm Changelog
 
+## 0.7.1 (In Progress, Branch speed-pass) Speed Pass
+Jacob, Dec 21: every game should run as smoothly as Steel Badge and Dead Man's Hand, 100+ fps. Mech Storm goes first.
+- No frame cap. 0.7.0 held every screen at 60 fps; the game now runs at the screen's refresh rate.
+- The sun's shadow map (4096, Full tier) is redrawn every other frame, the way Steel Badge does it: still shadows are unchanged, moving ones trail by one frame (under 10 ms at 100+ fps). Same size and sharpness as 0.7.0.
+- Measured (headless Chrome on the RTX 4060, 1920x1080, Full tier, 320-alien swarm with the bot playing, two runs each, other sessions also on the GPU): frame cost median 5.3 to 5.5 ms (was 6.7 to 7.5), slowest 5 % 7.8 to 7.9 ms (was 9.5 to 12.0); uncapped it ran 132 to 163 fps.
+- Tried and dropped: merging the skyline buildings. They are almost always outside the camera, so it saved no draw calls. The destructible buildings (about 435 meshes, the bulk of the 500+ draw calls) stay separate pieces because the smash system breaks them apart piece by piece.
+
 ## 0.7.0 (In Progress, Branch rework/horde) Horde Rework Step 1 And PC First
 Not live yet: the rework ships once step 1 passes Jacob's play on PC.
 - Alien infantry swarm drawn with shared models, guns that fire on their own, scrap as XP and level-up cards (rework step 1).
