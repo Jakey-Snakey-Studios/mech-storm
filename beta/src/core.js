@@ -44,7 +44,9 @@ export const S = new THREE.Scene();
 export const FOG = 0x2a3442;
 S.background = new THREE.Color(FOG); S.fog = new THREE.FogExp2(FOG, 0.0031);
 export const cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 4, 900);
-export const draw = () => R.render(S, cam);
+/* sun shadow redrawn every other frame (Steel Badge's trick): static shadows stay exact, moving ones lag one frame */
+R.shadowMap.autoUpdate = false; let shF = 0;
+export const draw = () => { R.shadowMap.needsUpdate = !(shF++ & 1); R.render(S, cam) };
 export const VIEW = { h: 62, back: 44 };
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
