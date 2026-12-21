@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.6.5 (Dec 21, 2026)
+- Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
+
 ## 0.6.4 (Dec 20, 2026) Dropship Facing
 Jacob: "There's a ship flying around backwards in the sky." The dropship model's nose points -Z while the game treats +Z as forward, so it flew tail first. Enemy types can now carry a `turn` to face their model the right way; `tools/nose.mjs` prints where a model's cockpit and tail parts sit.
 

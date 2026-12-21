@@ -46,7 +46,7 @@
 <title>Mech Storm</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Mech Storm"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.6.4","./src/city.js":"./src/city.js?v=0.6.4","./src/core.js":"./src/core.js?v=0.6.4","./src/fx.js":"./src/fx.js?v=0.6.4","./src/game.js":"./src/game.js?v=0.6.4","./src/smash.js":"./src/smash.js?v=0.6.4","./src/units.js":"./src/units.js?v=0.6.4","./src/walker.js":"./src/walker.js?v=0.6.4"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.6.5","./src/city.js":"./src/city.js?v=0.6.5","./src/core.js":"./src/core.js?v=0.6.5","./src/fx.js":"./src/fx.js?v=0.6.5","./src/game.js":"./src/game.js?v=0.6.5","./src/smash.js":"./src/smash.js?v=0.6.5","./src/units.js":"./src/units.js?v=0.6.5","./src/walker.js":"./src/walker.js?v=0.6.5"}}</script>
 <style>
 /* Mech Storm: a mech cockpit read-out. Gunmetal plates, hazard orange for your systems, laser cyan for your fire,
    signal red for hostiles, ward green for the city. Fonts: Oxanium (display) + Saira Semi Condensed (interface). */
@@ -59,7 +59,8 @@
 :root{--ink:#0b0f13;--plate:#151c23;--edge:#34424d;--txt:#e3e7e9;--dim:#8c99a2;--hz:#ff8a1f;--cy:#4fd8ff;--red:#ff4a3a;--grn:#9be36b;--jss-c:#ff8a1f}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--txt);font-family:Sa,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+html.jss-play #c{cursor:none}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,4,10,.42))}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px rgba(255,50,30,.5)}#hurt.on{animation:hurt .3s ease-out}
 @keyframes hurt{0%{opacity:1}100%{opacity:0}}
@@ -170,8 +171,8 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="over" class="scr"><div id="ovT"></div><div id="ovS"></div><div id="ovB"></div><div><button class="btn primary" id="bAgain">Redeploy</button><button class="btn alt" id="bQuit">Quit</button></div></div>
 <div id="load"><b>MECH <span>STORM</span></b><div id="ld"><i id="ldI"></i></div></div>
 <script>document.getElementById('ver').onclick=function(){document.getElementById('chg').classList.toggle('on')}</script>
-<script src="jss-pad.js?v=0.6.1"></script>
-<script type="module" src="src/game.js?v=0.6.4"></script>
+<script src="jss-pad.js?v=0.6.5"></script>
+<script type="module" src="src/game.js?v=0.6.5"></script>
 <script>window.JSS_CFG={slug:'mech-storm',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
