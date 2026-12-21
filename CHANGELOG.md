@@ -1,5 +1,8 @@
 # Mech Storm Changelog
 
+## 0.7.2 (In Progress, Branch speed-pass) (Dec 21, 2026)
+- Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
+
 ## 0.7.1 (In Progress, Branch speed-pass) Speed Pass
 Jacob, Dec 21: every game should run as smoothly as Steel Badge and Dead Man's Hand, 100+ fps. Mech Storm goes first.
 - No frame cap. 0.7.0 held every screen at 60 fps; the game now runs at the screen's refresh rate.
