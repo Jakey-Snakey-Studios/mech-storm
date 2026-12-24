@@ -5,4 +5,4 @@ import { createLook } from '../lib/jss-look.js';
 export const makeFinish = (R, S, cam) => createLook({ R, S, cam, mood: { display: true, tone: R.toneMapping, exposure: R.toneMappingExposure, bloom: [0, 0, 1],
   scale: 3,                                               /* the world is seen from 90 m up, beside machines as tall as houses */
   ao: { radius: 1.2, power: 2, strength: 1, far: 110 },
-  wear: { photos: true, rough: 0.45, dirt: 0.75, size: 1.4 }, sharpen: 0.3, vignette: 0.08 } });   /* stronger than the shared default: from this height it hardly showed */
+  wear: { photos: true, rough: 0.45, dirt: 0.75, size: 1.4 }, sharpen: 0.3, contrast: 1, vignette: 0.08 } });   /* stronger than the shared default: from this height it hardly showed */
