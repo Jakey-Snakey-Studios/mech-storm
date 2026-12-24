@@ -1,5 +1,9 @@
 # Mech Storm Changelog
 
+## Controller Feel — 2026-12-24 (test page only, /beta/)
+Jacob, 24 Dec: "Remap the controls and optimise. Trigger shoot, bumpers do whatever." The right trigger already shoots here, so this is feel only.
+- Moving and aiming use a round dead zone, so diagonal aim no longer sticks to up, down, left and right.
+
 ## 0.6.5 (Dec 21, 2026)
 - Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
 

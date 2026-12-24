@@ -61,8 +61,8 @@ function readControls() {
   else if (TOUCH) { INP.ax = INP.az = 0; INP.firing = false; INP.assist = true }
   INP.pad = false;
   if (padOn && padGp) { // controller: wins over the mouse while it was the last thing used
-    const gp = padGp, ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82 };
-    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3); if (lx || ly) { INP.mx = lx; INP.mz = ly }
+    const gp = padGp, st = i => { const x = gp.axes[i] || 0, y = gp.axes[i + 1] || 0, l = Math.hypot(x, y); if (l < 0.16) return [0, 0]; const k = Math.min(1, (l - 0.16) / 0.8) / l; return [x * k, y * k] }; /* round dead zone: aim no longer sticks to up, down, left and right */
+    const [lx, ly] = st(0), [rx, ry] = st(2); if (lx || ly) { INP.mx = lx; INP.mz = ly }
     if (Math.hypot(rx, ry) > 0.2) { INP.ax = rx; INP.az = ry } else INP.ax = INP.az = 0; // stick at rest: the torso holds its aim
     const rt = gp.buttons[7] ? gp.buttons[7].value || (gp.buttons[7].pressed ? 1 : 0) : 0;
     INP.firing = rt > 0.25 || !!K.KeyJ; INP.assist = true; INP.aimPt = null; INP.pad = true; return;
