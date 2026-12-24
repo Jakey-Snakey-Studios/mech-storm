@@ -208,8 +208,8 @@ function rubble(b) {
   const n = LITE ? 18 : 44; /* big slabs low in the heap, smaller lumps scattered round it */
   for (let i = 0; i < n && rubN < RCAP; i++) { const im = RUB[rubN % RUB.length], big = i % 3 === 0, u = rnd(-0.5, 0.5), v = rnd(-0.5, 0.5), mid = 1 - Math.max(Math.abs(u), Math.abs(v)) * 1.4;
     ro.position.set(b.cx + u * b.w, rnd(0.2, 1.2) + mid * Math.min(6, b.h * 0.15), b.cz + v * b.d); ro.rotation.set(rnd(-.6, .6), rnd(0, 6), rnd(-.6, .6));
-    if (big) ro.scale.set(rnd(3, 6.5), rnd(1, 2.4), rnd(2.5, 5)); else { const s = rnd(0.9, 2.6); ro.scale.set(s * rnd(0.8, 1.4), s * rnd(0.6, 1), s) }
-    ro.updateMatrix(); const g = rnd(0.42, 0.72), w = rnd(0, 0.06); im.setMatrixAt(im.count, ro.matrix); im.setColorAt(im.count++, rc.setRGB(g + w, g, g - w)); rubN++ }
+    if (big) ro.scale.set(rnd(2.5, 5), rnd(0.8, 2), rnd(2, 4)); else { const s = rnd(0.9, 2.6); ro.scale.set(s * rnd(0.8, 1.4), s * rnd(0.6, 1), s) }
+    ro.updateMatrix(); const g = rnd(0.2, 0.4), w = rnd(0, 0.04); im.setMatrixAt(im.count, ro.matrix); im.setColorAt(im.count++, rc.setRGB(g + w, g, g - w)); rubN++ }
   for (const im of RUB) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true }
   FX.scorch.add(b.cx, b.cz, Math.max(b.w, b.d) * 1.2);
   b.smoke = 18;

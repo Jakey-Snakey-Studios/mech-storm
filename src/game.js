@@ -4,7 +4,7 @@ import { initFX, stepFX, beginFX, clearFX, FX, explosion } from './fx.js';
 import { initCity, stepCity, fadeOccluders, followSun, WARDS, B, CITY, wardOf, clearRubble, pushOut } from './city.js';
 import { CHUNK } from './rubble.js';
 import { makeAlien } from './swarm.js';
-import { dropScrap, stepScrap, clearScrap } from './scrap.js';
+import { dropScrap, stepScrap, clearScrap, shapeScrap } from './scrap.js';
 import { dropSmash } from './smash.js';
 import * as UN from './units.js';
 import { loadUnits, spawnPlayer, resetPlayer, stepUnits, spawnEnemy, clearUnits, damage, P, U, KIND, BASE, wname } from './units.js';
@@ -306,7 +306,7 @@ async function boot() {
   initFX();
   // keep a pristine copy of the city to rebuild between games
   await Promise.all([initCity(), loadUnits(), loadSfx()]);
-  if (CHUNK.geo.length) FX.chunks.shape(CHUNK.geo[0]);
+  if (CHUNK.geo.length) { FX.chunks.shape(CHUNK.geo[0]); shapeScrap(CHUNK.geo[1] || CHUNK.geo[0]) }
   cityReset = makeCityReset();
   spawnPlayer(); resetPlayer();
   $('load').classList.add('done'); setTimeout(() => $('load').remove(), 700);
