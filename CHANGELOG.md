@@ -1,5 +1,9 @@
 # Mech Storm Changelog
 
+## 0.6.6 (Dec 24, 2026; live) and 0.7.3 (test page): Visible Touch Sticks
+Jacob, 24 Dec: "No touch control in mech storm." The sticks worked but were invisible until a thumb was down.
+- Both sticks are always on screen on touch, labelled Move and Aim And Fire. A touch anywhere on that half still moves the stick under the thumb.
+
 ## Controller Feel — 2026-12-24 (test page only, /beta/)
 Jacob, 24 Dec: "Remap the controls and optimise. Trigger shoot, bumpers do whatever." The right trigger already shoots here, so this is feel only.
 - Moving and aiming use a round dead zone, so diagonal aim no longer sticks to up, down, left and right.

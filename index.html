@@ -46,7 +46,7 @@
 <title>Mech Storm</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Mech Storm"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.6.5","./src/city.js":"./src/city.js?v=0.6.5","./src/core.js":"./src/core.js?v=0.6.5","./src/fx.js":"./src/fx.js?v=0.6.5","./src/game.js":"./src/game.js?v=0.6.5","./src/smash.js":"./src/smash.js?v=0.6.5","./src/units.js":"./src/units.js?v=0.6.5","./src/walker.js":"./src/walker.js?v=0.6.5"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.6.6","./src/city.js":"./src/city.js?v=0.6.6","./src/core.js":"./src/core.js?v=0.6.6","./src/fx.js":"./src/fx.js?v=0.6.6","./src/game.js":"./src/game.js?v=0.6.6","./src/smash.js":"./src/smash.js?v=0.6.6","./src/units.js":"./src/units.js?v=0.6.6","./src/walker.js":"./src/walker.js?v=0.6.6"}}</script>
 <style>
 /* Mech Storm: a mech cockpit read-out. Gunmetal plates, hazard orange for your systems, laser cyan for your fire,
    signal red for hostiles, ward green for the city. Fonts: Oxanium (display) + Saira Semi Condensed (interface). */
@@ -100,6 +100,9 @@ html.touch #wpn{display:none}
 /* touch: twin sticks and three weapon buttons */
 #touch{position:fixed;inset:0;z-index:1;display:none}html.touch #hud.on~#touch{display:block}
 .stk{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(10,14,18,.25);opacity:0;pointer-events:none;transition:opacity .15s}
+/* the sticks rest where the thumbs go, always visible; a touch anywhere on that half moves the stick under the thumb */
+.stk{opacity:.75}#stL{left:max(34px,calc(env(safe-area-inset-left) + 14px));bottom:max(34px,calc(env(safe-area-inset-bottom) + 14px))}#stR{right:max(64px,calc(env(safe-area-inset-right) + 44px));bottom:max(128px,calc(env(safe-area-inset-bottom) + 112px))}
+.stk::after{position:absolute;left:-20px;right:-20px;top:-20px;text-align:center;font:700 13px Ox;color:var(--txt);text-shadow:0 1px 3px #000}#stL::after{content:'Move'}#stR::after{content:'Aim And Fire'}.stk.on::after{content:none}
 .stk.on{opacity:1}.stk i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35)}#stR i{background:rgba(79,216,255,.5)}
 #tbtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:3;display:none;gap:12px;align-items:flex-end}html.touch #hud.on~#tbtn{display:flex}
 .tb{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;font:700 12px Ox;letter-spacing:.04em;color:var(--txt);text-align:center;line-height:1.05;
@@ -171,8 +174,8 @@ html.showcase #title,html.showcase #bPause{display:none!important}
 <div id="over" class="scr"><div id="ovT"></div><div id="ovS"></div><div id="ovB"></div><div><button class="btn primary" id="bAgain">Redeploy</button><button class="btn alt" id="bQuit">Quit</button></div></div>
 <div id="load"><b>MECH <span>STORM</span></b><div id="ld"><i id="ldI"></i></div></div>
 <script>document.getElementById('ver').onclick=function(){document.getElementById('chg').classList.toggle('on')}</script>
-<script src="jss-pad.js?v=0.6.5"></script>
-<script type="module" src="src/game.js?v=0.6.5"></script>
+<script src="jss-pad.js?v=0.6.6"></script>
+<script type="module" src="src/game.js?v=0.6.6"></script>
 <script>window.JSS_CFG={slug:'mech-storm',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
