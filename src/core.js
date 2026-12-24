@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { makeFinish } from './finish.js';
 export { THREE };
 
 export const $ = id => document.getElementById(id);
@@ -35,7 +36,8 @@ export const LITE = TIER === 'full' ? false : TIER === 'lite' ? true : TOUCH || 
 document.documentElement.classList.toggle('lite', LITE);
 
 // ---------- renderer ----------
-export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !LITE, powerPreference: 'high-performance' });
+/* with the shared look (finish.js) the picture is smoothed in its own buffer, so smoothing the canvas too would only cost time */
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !LITE && Q.get('look') === '0', powerPreference: 'high-performance' });
 export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.5 : LITE ? 1 : 1.25);
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
@@ -46,21 +48,23 @@ S.background = new THREE.Color(FOG); S.fog = new THREE.FogExp2(FOG, 0.0031);
 export const cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 4, 900);
 /* sun shadow redrawn every other frame (Steel Badge's trick): static shadows stay exact, moving ones lag one frame */
 R.shadowMap.autoUpdate = false; let shF = 0;
-export const draw = () => { R.shadowMap.needsUpdate = !(shF++ & 1); R.render(S, cam) };
+/* the finishing pass (finish.js), Full tier only; null draws straight to the screen */
+export const PIC = LITE ? null : makeFinish(R, S, cam);
+export const draw = () => { R.shadowMap.needsUpdate = !(shF++ & 1); if (PIC && PIC.on) PIC.render(S); else R.render(S, cam) };
 export const VIEW = { h: 62, back: 44 };
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // portrait sees the same width of street by pulling the camera back
   const a = cam.aspect, k = a < 1 ? clamp(1.25 / a, 1, 2.1) : a < 1.5 ? 1.12 : 1;
   VIEW.h = 74 * k; VIEW.back = 50 * k; // wide view: about 1.5x the street of 0.2
-  cam.updateProjectionMatrix();
+  cam.updateProjectionMatrix(); if (PIC) PIC.fit();
 }
 addEventListener('resize', fitView); fitView();
 // PC screens above 1080p scale the HUD up (index.html applies --ui when not on touch)
 function uiScale() { document.documentElement.style.setProperty('--ui', Math.min(2, Math.max(1, Math.min(innerHeight / 1080, innerWidth / 1920))).toFixed(3)) }
 addEventListener('resize', uiScale); uiScale();
 const PR_MIN = TOUCH ? 0.9 : LITE ? 0.75 : 1;
-export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
+export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR); if (PIC) PIC.fit() } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
 export const CLOCK = { t: 0 };

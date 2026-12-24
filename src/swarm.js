@@ -25,7 +25,7 @@ export function bakeSwarm(gltf) {
   for (const a of raw[0]) for (let i = 0; i < a.length; i += 3) { y0 = Math.min(y0, a[i + 1]); y1 = Math.max(y1, a[i + 1]); cx += a[i]; cz += a[i + 2]; n++ }
   cx /= n; cz /= n; const k = H / (y1 - y0);
   // a green glow keeps the swarm readable against grey streets
-  skinned.forEach(sm => { const m = sm.material.clone(); if (m.emissive) { m.emissive.setRGB(0.18, 0.55, 0.12); m.emissiveIntensity = 0.55 } mats.push(m) });
+  skinned.forEach(sm => { const m = sm.material.clone(); if (m.defines) m.defines.JSS_RAW = ''; /* no surface wear (jss-look): each walking pose is its own mesh, so it would jump about */ if (m.emissive) { m.emissive.setRGB(0.18, 0.55, 0.12); m.emissiveIntensity = 0.55 } mats.push(m) });
   for (let f = 0; f < FR; f++) frames.push(skinned.map((sm, j) => {
     const g = new THREE.BufferGeometry(), a = raw[f][j];
     for (let i = 0; i < a.length; i += 3) { a[i] = (a[i] - cx) * k; a[i + 1] = (a[i + 1] - y0) * k; a[i + 2] = (a[i + 2] - cz) * k }
