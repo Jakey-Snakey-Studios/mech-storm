@@ -117,6 +117,8 @@ class Chunks {
     }
     this.im.count = n; this.im.instanceMatrix.needsUpdate = true; if (this.im.instanceColor) this.im.instanceColor.needsUpdate = true;
   }
+  /* swap the plain box for a real broken-concrete chunk once it has loaded */
+  shape(g) { this.im.geometry.dispose(); this.im.geometry = g.clone() }
   clear() { this.C.length = 0; this.im.count = 0 }
 }
 

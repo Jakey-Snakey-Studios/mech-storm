@@ -33,3 +33,4 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 
 Inspired by MechCommander and city-defence mech games. No assets from any of them are used.
 - Concrete barrier: Jakey Snakey Studios (Meshy), from the Crumple Zone set.
+- Rubble: shattered from "Concrete Road Barrier 02", Poly Haven, CC0. Sky for reflections: "Industrial Sunset 02 (Pure Sky)", Poly Haven, CC0.

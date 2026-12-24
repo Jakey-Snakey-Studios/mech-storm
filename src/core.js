@@ -85,12 +85,13 @@ const FLOATIFY = ['position', 'normal', 'uv'];
 const TEXC = new Map(), SLOTS = ['map', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
 function shareTex(m) { for (const s of SLOTS) { const t = m[s]; if (!t || !/^T_/.test(t.name || '')) continue;
   const k = t.name + '|' + (t.image ? t.image.width + 'x' + t.image.height : ''), c = TEXC.get(k); if (c && c !== t) { m[s] = c; t.dispose() } else TEXC.set(k, t) } }
-function prep(g) { g.scene.traverse(o => {
-  if (o.material) for (const m of [].concat(o.material)) { if (m.normalMap) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true } shareTex(m); if (m.map) m.map.anisotropy = LITE ? 2 : 8 }
+function prep(g, keepN) { g.scene.traverse(o => {
+  if (o.material) for (const m of [].concat(o.material)) { if (m.normalMap && !(keepN && !LITE)) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true } shareTex(m); if (m.map) m.map.anisotropy = LITE ? 2 : 8 }
   if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
     const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
     o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
-export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return prep(g) }, e => { LOAD.done++; prog(); throw e }) }
+/* keepN: keep the surface-detail (normal) maps on the Full tier; everything else drops them to save memory */
+export function load(p, keepN) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return prep(g, keepN) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = p => load(p).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1]) {
   LOAD.req++;
