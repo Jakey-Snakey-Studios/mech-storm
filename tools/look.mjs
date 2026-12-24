@@ -21,7 +21,7 @@ try {
   /* the opening street, a full swarm, and a blast against a building */
   for (const [name, secs, blast] of [['street', 5], ['swarm', 28], ['blast', 6, true]]) {
     await pg.evaluate(() => { MS.G.paused = false }); await pg.waitForTimeout(secs * 1000);
-    if (blast) { await pg.evaluate(() => { const P = MS.P; for (const [x, z] of [[9, -14], [-14, -10], [4, 12]]) MS.explosion(P.x + x, P.z + z, 2) }); await pg.waitForTimeout(350) }
+    if (blast) { await pg.evaluate(() => { const P = MS.P; for (const [x, z] of [[9, -14], [-14, -10], [4, 12]]) MS.explosion(P.x + x, 2, P.z + z, 2) }); await pg.waitForTimeout(350) }
     const got = await pg.evaluate(() => { MS.G.paused = true; return { state: MS.G.state, wave: MS.G.wave, alive: MS.U.list.filter(e => e.alive).length } });
     for (const mode of ['old', 'new']) {   /* straight to the canvas, whose edges are not smoothed while the look is on: judge surfaces and shadows here, not edges */
       await pg.evaluate(mode => new Promise(r => requestAnimationFrame(() => { __look(mode); for (let i = 0; i < 3; i++) { __draw() } requestAnimationFrame(r) })), mode);
