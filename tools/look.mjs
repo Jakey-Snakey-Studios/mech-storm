@@ -21,7 +21,7 @@ try {
   /* the opening street, a full swarm, and a blast against a building */
   for (const [name, secs, blast] of [['street', 5], ['swarm', 28], ['blast', 6, true], ['rubble', 3]]) {
     await pg.evaluate(() => { MS.G.paused = false }); await pg.waitForTimeout(secs * 1000);
-    if (name === 'rubble') { await pg.evaluate(async () => { const c = await import('./src/city.js'), P = MS.P, near = c.B.filter(b => b.alive).sort((a, b) => Math.hypot(a.cx - P.x, a.cz - P.z) - Math.hypot(b.cx - P.x, b.cz - P.z)).slice(0, 2); for (const b of near) c.hurtBuilding(b, 1e6, b.cx, 5, b.cz, true); MS.G.paused = false }); await pg.waitForTimeout(7000) }
+    if (name === 'rubble') { await pg.evaluate(async () => { const c = await import('./src/city.js'), P = MS.P, near = c.B.filter(b => b.alive).sort((a, b) => Math.hypot(a.cx - P.x, a.cz - P.z) - Math.hypot(b.cx - P.x, b.cz - P.z)).slice(0, 2); for (const b of near) c.hurtBuilding(b, 1e6, true, b.cx + 4, 5, b.cz); MS.G.paused = false }); await pg.waitForTimeout(7000) }
     if (blast) { await pg.evaluate(() => { const P = MS.P; for (const [x, z] of [[9, -14], [-14, -10], [4, 12]]) MS.explosion(P.x + x, 2, P.z + z, 2) }); await pg.waitForTimeout(350) }
     const got = await pg.evaluate(() => { MS.G.paused = true; return { state: MS.G.state, wave: MS.G.wave, alive: MS.U.list.filter(e => e.alive).length } });
     for (const mode of ['old', 'new']) {   /* straight to the canvas, whose edges are not smoothed while the look is on: judge surfaces and shadows here, not edges */
