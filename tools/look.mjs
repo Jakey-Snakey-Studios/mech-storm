@@ -10,7 +10,7 @@ const mid = l => { const s = [...l].sort((a, b) => a - b); return +s[s.length >>
 try {
   const pg = await br.newPage({ viewport: { width: 1920, height: 1080 } });
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => /error|warning/.test(m.type()) && !/404/.test(m.text()) && errs.push(m.text().slice(0, 400)));
-  await pg.goto(`http://localhost:${srv.address().port}/index.html?swarm=320&tier=full`); await pg.waitForFunction(() => window.MS && MS.G.state !== 'load', null, { timeout: 90000 });
+  await pg.goto(`http://localhost:${srv.address().port}/index.html?swarm=320&tier=desktop`); await pg.waitForFunction(() => window.MS && MS.G.state !== 'load', null, { timeout: 90000 });
   console.log('card', await pg.evaluate(() => MS.gpu + ' lite ' + MS.lite));
   await pg.evaluate(async () => { const { PIC, S, R, draw } = await import('./src/core.js'); window.__draw = draw; window.__R = R; window.__info = () => [R.info.render.calls, PIC.version];
     window.__look = mode => { const on = mode !== 'old'; PIC.on = mode === 'new'; const seen = new Set();
