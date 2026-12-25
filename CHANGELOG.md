@@ -1,18 +1,21 @@
 # Mech Storm Changelog
 
-## 0.7.2 (In Progress, Branch speed-pass) (Dec 21, 2026)
-- 0.8.1 (Dec 25, test page only): the sun's shadow now follows the camera in whole shadow-pixels through the shared lighting engine (lib/jss-light.js 0.1.0), so shadow edges stop crawling. `?light=0` gives the old behaviour for comparison.
+## 0.8.1 (Dec 25, 2026; live): Horde Rework And Shared Studio Look
+Jacob, 25 Dec: "all live." The public game moves from 0.6.6 to 0.8.1 and takes everything below that was on the test page (0.7.0 to 0.7.3, Controller Feel).
+- 0.8.0: shared studio look on gaming PCs, aliens with their own skin that melt into the ground, painted steel on STORM-7, real broken concrete, sunset sky.
+- 0.8.1: the sun's shadow follows the camera in whole shadow-pixels (lib/jss-light.js 0.1.0), so shadow edges stop crawling. `?light=0` gives the old behaviour for comparison.
+
+## 0.7.2 (Dec 21, 2026)
 - Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
 
-## 0.7.1 (In Progress, Branch speed-pass) Speed Pass
+## 0.7.1 Speed Pass
 Jacob, Dec 21: every game should run as smoothly as Steel Badge and Dead Man's Hand, 100+ fps. Mech Storm goes first.
 - No frame cap. 0.7.0 held every screen at 60 fps; the game now runs at the screen's refresh rate.
 - The sun's shadow map (4096, Full tier) is redrawn every other frame, the way Steel Badge does it: still shadows are unchanged, moving ones trail by one frame (under 10 ms at 100+ fps). Same size and sharpness as 0.7.0.
 - Measured (headless Chrome on the RTX 4060, 1920x1080, Full tier, 320-alien swarm with the bot playing, two runs each, other sessions also on the GPU): frame cost median 5.3 to 5.5 ms (was 6.7 to 7.5), slowest 5 % 7.8 to 7.9 ms (was 9.5 to 12.0); uncapped it ran 132 to 163 fps.
 - Tried and dropped: merging the skyline buildings. They are almost always outside the camera, so it saved no draw calls. The destructible buildings (about 435 meshes, the bulk of the 500+ draw calls) stay separate pieces because the smash system breaks them apart piece by piece.
 
-## 0.7.0 (In Progress, Branch rework/horde) Horde Rework Step 1 And PC First
-Not live yet: the rework ships once step 1 passes Jacob's play on PC.
+## 0.7.0 Horde Rework Step 1 And PC First
 - Alien infantry swarm drawn with shared models, guns that fire on their own, scrap as XP and level-up cards (rework step 1).
 - PC first (Jacob, Dec 20). A gaming GPU (NVIDIA, AMD, Apple) gets the Full tier: up to 320 aliens with shadows, 4096 sun shadow map, 8x texture filtering, antialiasing, 1.25 render scale. Intel graphics, software renderers and touch devices get Lite (120 aliens, lighter shadows and particles). `?tier=full` or `?tier=lite` forces one.
 - Touchscreen laptops now count as PCs. The game used to treat any screen that supports touch as a tablet, which on a touch-enabled Windows laptop turned off mouse aim, showed the touch sticks and dropped to Lite. The main pointer now decides; a finger on the screen switches to touch controls and moving the mouse switches back.
@@ -20,6 +23,17 @@ Not live yet: the rework ships once step 1 passes Jacob's play on PC.
 - Frame rate (headless Chrome on the RTX 4060, Full tier, 320 aliens forced): 2560x1440 holds 60 fps once the swarm is full; 1920x1080 measured 42 to 60 while other sessions were loading the same GPU. Jacob's own play on PC is the sign-off.
 - Fixed: the swarm could be culled from the camera while still casting shadows (ghost shadows). A `//` note in the middle of a line had swallowed the code after it.
 - `tools/pccheck.mjs`: headless PC check (needs `playwright-core`; set `MS_ROOT` when running it from another folder): touchscreen-laptop detection, HUD layout at desktop sizes, Full-tier frame rate on the RTX).
+
+## 0.6.6 (Dec 24, 2026; live) and 0.7.3 (test page): Visible Touch Sticks
+Jacob, 24 Dec: "No touch control in mech storm." The sticks worked but were invisible until a thumb was down.
+- Both sticks are always on screen on touch, labelled Move and Aim And Fire. A touch anywhere on that half still moves the stick under the thumb.
+
+## Controller Feel — 2026-12-24 (test page only, /beta/)
+Jacob, 24 Dec: "Remap the controls and optimise. Trigger shoot, bumpers do whatever." The right trigger already shoots here, so this is feel only.
+- Moving and aiming use a round dead zone, so diagonal aim no longer sticks to up, down, left and right.
+
+## 0.6.5 (Dec 21, 2026)
+- Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
 
 ## 0.6.4 (Dec 20, 2026) Dropship Facing
 Jacob: "There's a ship flying around backwards in the sky." The dropship model's nose points -Z while the game treats +Z as forward, so it flew tail first. Enemy types can now carry a `turn` to face their model the right way; `tools/nose.mjs` prints where a model's cockpit and tail parts sit.
