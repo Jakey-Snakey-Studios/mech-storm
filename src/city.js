@@ -6,6 +6,7 @@ import { THREE, R, S, TOUCH, LITE, PHONE, rnd, clamp, load, opt, tex, fit, glowT
 import { FX, collapseFX, burn, explosion, dust } from './fx.js';
 import { snd } from './audio.js';
 import { CHUNK, loadRubble } from './rubble.js';
+import { createLight } from '../lib/jss-light.js';
 import { smashHit, smashCollapse, stepSmash, dropSmash, prewarm, SMASH } from './smash.js';
 
 export const WARDS = [
@@ -81,7 +82,10 @@ function lights() {
   SUN.shadow.mapSize.set(LITE ? 1024 : 4096, LITE ? 1024 : 4096); SUN.shadow.bias = -0.0008; SUN.shadow.normalBias = 0.6;
   S.add(SUN); S.add(SUN.target);
 }
-export function followSun(x, z) { SUN.position.set(x - 60, 90, z + 45); SUN.target.position.set(x, 0, z); }
+/* the shadow box follows the camera in whole shadow-pixels, so shadow edges hold still while it moves (?light=0 = the old free slide) */
+const LT = createLight({ S, base: 'assets/light/', lite: LITE, use: [], flashes: 0 });
+SUN.userData.jssOff = new THREE.Vector3(-60, 90, 45);
+export function followSun(x, z) { LT.snap(SUN, x, 0, z); }
 
 // ---------- buildings ----------
 function place(kind, x, z, yaw, lotW, lotD, ward, solid = true) {
