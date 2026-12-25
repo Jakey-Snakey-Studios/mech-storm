@@ -75,8 +75,7 @@ export function prewarm(list) { let i = 0; const next = () => { if (i >= list.le
 function patch(mat) {
   if (mat.userData.smash) return; mat.userData.smash = 1; mat.side = THREE.DoubleSide;
   const prev = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => { if (prev) prev.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragDepth = gl_FragCoord.z + (gl_FrontFacing ? 0.0 : 0.00005);   /* inside faces sit a hand behind outside ones: where a model has both on the same spot they flickered as black streaks */
-  if (!gl_FrontFacing) gl_FragColor.rgb *= 0.2;') };
+  mat.onBeforeCompile = (s, r) => { if (prev) prev.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragDepth = gl_FragCoord.z + (gl_FrontFacing ? 0.0 : 0.00005);   /* inside faces sit a hand behind outside ones: where a model has both on the same spot they flickered as black streaks */\n  if (!gl_FrontFacing) gl_FragColor.rgb *= 0.2;') };
   mat.customProgramCacheKey = () => 'smash'; mat.needsUpdate = true;
 }
 
