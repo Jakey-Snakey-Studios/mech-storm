@@ -1,7 +1,7 @@
 # Mech Storm Changelog
 
 ## 0.7.2 (In Progress, Branch speed-pass) (Dec 21, 2026)
-- Branch claude/shared-light (Dec 24, not stamped or pushed): the sun's shadow now follows the camera in whole shadow-pixels through the shared lighting engine (lib/jss-light.js 0.1.0), so shadow edges stop crawling. `?light=0` gives the old behaviour for comparison.
+- 0.8.1 (Dec 25, test page only): the sun's shadow now follows the camera in whole shadow-pixels through the shared lighting engine (lib/jss-light.js 0.1.0), so shadow edges stop crawling. `?light=0` gives the old behaviour for comparison.
 - Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
 
 ## 0.7.1 (In Progress, Branch speed-pass) Speed Pass

@@ -6,10 +6,15 @@ const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.resolve(process
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; fs.readFile(path.join(ROOT, p), (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
 const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] }), errs = [];
+/* 60 frames a second at most while a game plays itself in here: uncapped, the card passes 85 C (Jacob's rule) */
+const CAP60 = () => { const raf = window.requestAnimationFrame.bind(window); let q = new Map(), on = false, last = 0, id = 0;
+  const pump = t => { if (t - last < 15.5) return raf(pump); last = t; on = false; const l = q; q = new Map(); for (const f of l.values()) { try { f(t) } catch (e) { setTimeout(() => { throw e }) } } };
+  window.requestAnimationFrame = f => { q.set(++id, f); if (!on) { on = true; raf(pump) } return id }; window.cancelAnimationFrame = i => q.delete(i) };
 const mid = l => { const s = [...l].sort((a, b) => a - b); return +s[s.length >> 1].toFixed(2) };
 try {
   const pg = await br.newPage({ viewport: { width: 1920, height: 1080 } });
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => /error|warning/.test(m.type()) && !/404/.test(m.text()) && errs.push(m.text().slice(0, 400)));
+  await pg.addInitScript(CAP60);
   await pg.goto(`http://localhost:${srv.address().port}/index.html?swarm=320&tier=desktop`); await pg.waitForFunction(() => window.MS && MS.G.state !== 'load', null, { timeout: 90000 });
   console.log('card', await pg.evaluate(() => MS.gpu + ' lite ' + MS.lite));
   await pg.evaluate(async () => { const { PIC, S, R, draw } = await import('./src/core.js'); window.__draw = draw; window.__R = R; window.__info = () => [R.info.render.calls, PIC.version];
@@ -27,6 +32,7 @@ try {
     for (const mode of ['old', 'new']) {   /* straight to the canvas, whose edges are not smoothed while the look is on: judge surfaces and shadows here, not edges */
       await pg.evaluate(mode => new Promise(r => requestAnimationFrame(() => { __look(mode); for (let i = 0; i < 3; i++) { __draw() } requestAnimationFrame(r) })), mode);
       await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => { __draw(); requestAnimationFrame(r) }))); await pg.screenshot({ path: `${OUT}/${name}_${mode}.jpg`, type: 'jpeg', quality: 90 }) }
+    if (process.env.PICS) { console.log(JSON.stringify({ name, ...got })); await new Promise(r => setTimeout(r, 15000)); continue }   /* PICS=1: pictures only, timing overheats the card */
     const M = ['old', 'wear', 'new'], T = { old: [], wear: [], new: [] };   /* wear: the surfaces only, no finishing pass */
     for (let n = 0; n < 7; n++) for (let j = 0; j < 3; j++) { const mode = M[(n + j) % 3];
       T[mode].push(await pg.evaluate(mode => { __look(mode); for (let i = 0; i < 5; i++) __one(); const t = performance.now(); for (let i = 0; i < 8; i++) __one(); return (performance.now() - t) / 8 }, mode)); await new Promise(r => setTimeout(r, 300)) }
