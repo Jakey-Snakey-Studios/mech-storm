@@ -28,8 +28,8 @@ try {
       await pg.evaluate(mode => new Promise(r => requestAnimationFrame(() => { __look(mode); for (let i = 0; i < 3; i++) { __draw() } requestAnimationFrame(r) })), mode);
       await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => { __draw(); requestAnimationFrame(r) }))); await pg.screenshot({ path: `${OUT}/${name}_${mode}.jpg`, type: 'jpeg', quality: 90 }) }
     const M = ['old', 'wear', 'new'], T = { old: [], wear: [], new: [] };   /* wear: the surfaces only, no finishing pass */
-    for (let n = 0; n < 15; n++) for (let j = 0; j < 3; j++) { const mode = M[(n + j) % 3];
-      T[mode].push(await pg.evaluate(mode => { __look(mode); for (let i = 0; i < 5; i++) __one(); const t = performance.now(); for (let i = 0; i < 8; i++) __one(); return (performance.now() - t) / 8 }, mode)); await new Promise(r => setTimeout(r, 100)) }
+    for (let n = 0; n < 7; n++) for (let j = 0; j < 3; j++) { const mode = M[(n + j) % 3];
+      T[mode].push(await pg.evaluate(mode => { __look(mode); for (let i = 0; i < 5; i++) __one(); const t = performance.now(); for (let i = 0; i < 8; i++) __one(); return (performance.now() - t) / 8 }, mode)); await new Promise(r => setTimeout(r, 300)) }
     const diff = (a, b) => mid(T[a].map((v, i) => v - T[b][i]));
     console.log(JSON.stringify({ name, ...got, old: mid(T.old), new: mid(T.new), wholeLook: diff('new', 'old'), surfaces: diff('wear', 'old'), finish: diff('new', 'wear'), oldBest: +Math.min(...T.old).toFixed(2), newBest: +Math.min(...T.new).toFixed(2) })) }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)) }

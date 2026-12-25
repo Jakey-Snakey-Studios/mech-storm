@@ -4,9 +4,9 @@ import { THREE, S, rnd, ARENA, clamp } from './core.js';
 
 const MAX = 500, list = [];
 const geo = new THREE.OctahedronGeometry(0.75, 0);
-const mat = new THREE.MeshStandardMaterial({ color: 0x24431a, emissive: 0x2fc814, emissiveIntensity: 0.75, roughness: 0.35, metalness: 0.4, flatShading: true });
+const mat = new THREE.MeshStandardMaterial({ color: 0x24431a, emissive: 0x2fc814, emissiveIntensity: 0.32, roughness: 0.35, metalness: 0.4, flatShading: true });
 /* a jagged lump of alien metal (the same real chunk as the rubble) instead of a plain diamond, which read as a flat card from above */
-export function shapeScrap(g) { mesh.geometry = g.clone().scale(1.5, 1.1, 1.2); mesh.geometry.computeBoundingSphere() }
+export function shapeScrap(g) { mesh.geometry = g.clone().scale(1.25, 1, 1); mesh.geometry.computeBoundingSphere() }
 const mesh = new THREE.InstancedMesh(geo, mat, MAX); mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); S.add(mesh);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 export const SCRAP = { magnet: 16 };
