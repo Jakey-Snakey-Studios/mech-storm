@@ -6,7 +6,7 @@ import { FX, beam, beamHit, muzzle, muzzleLight, tracer, trail, explosion, spark
 import { rayCity, inBuilding, pushOut, hurtBuilding, splashCity, nearestBuilding, edgeDist, wardOf, WARDS, B } from './city.js';
 import { snd } from './audio.js';
 import { buildRig, stepWalker, kickTorso, resetWalker } from './walker.js';
-import { bakeSwarm, stepAlien, makeGrid, drawSwarm } from './swarm.js';
+import { bakeSwarm, stepAlien, makeGrid, drawSwarm, dropCorpse, stepCorpses, clearCorpses } from './swarm.js';
 const GRID = makeGrid();
 
 const MOD = {};
@@ -25,8 +25,10 @@ const WRECK = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1 });
 
 export async function loadUnits() {
   const names = ['storm7', 'raider', 'striker', 'tank-light', 'tank-heavy', 'gunship', 'dropship', 'elite', 'warlord'];
-  await Promise.all([...names.map(n => load('assets/m/' + n + '.glb').then(g => { MOD[n] = g; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } }) })),
-    load('assets/m/alien.glb').then(bakeSwarm)]);
+  await Promise.all([...names.map(n => load('assets/m/' + n + '.glb', true).then(g => { MOD[n] = g; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false;
+      /* STORM-7's file has no metal map, so it loaded as solid rough metal and drew almost black: painted steel instead */
+      if (n === 'storm7') { o.material.metalness = 0.35; o.material.roughness = 0.5 } } }) })),
+    load('assets/m/alien.glb', true).then(bakeSwarm)]);
 }
 // our own mechs (raider, striker, elite, warlord): rigid parts on walker.js, like STORM-7; arms kick back when they fire
 function makeWalker(f, h) {
@@ -339,7 +341,7 @@ export function damage(e, d, x, y, z, splash) {
 function kill(e) {
   e.alive = false; e.deadT = 0; U.kills++; U.score += e.k.score;
   if (U.onKill) U.onKill(e);
-  if (e.sw) { sparks(e.x, 1.6, e.z, 7, [0.55, 1, 0.35], 10, 0.45); if (Math.random() < 0.3) dust(e.x, e.z, 0.5, [0.35, 0.5, 0.25]); return }
+  if (e.sw) { sparks(e.x, 1.6, e.z, 7, [0.55, 1, 0.35], 10, 0.45); if (Math.random() < 0.3) dust(e.x, e.z, 0.5, [0.35, 0.5, 0.25]); dropCorpse(e); return }
   if (['heavy', 'elite', 'boss', 'gunship', 'dropship'].includes(e.kind) ? Math.random() < (e.kind === 'boss' ? 1 : 0.55) : Math.random() < 0.05) later(0.6, () => dropCrate(clamp(e.x, -ARENA + 6, ARENA - 6), clamp(e.z, -ARENA + 6, ARENA - 6)));
   const y = (e.fly || 0) + e.hh * 0.4;
   explosion(e.x, y, e.z, e.k.boom, { debris: true }); if (e.k.big) { later(0.25, () => explosion(e.x + rnd(-3, 3), y + 2, e.z + rnd(-3, 3), e.k.boom * 0.8)); snd('carboom', { vol: 0.8, x: e.x, z: e.z }) }
@@ -375,7 +377,7 @@ export function stepEnemies(dt) {
     if (!e.alive) { e.deadT += dt;
       if (e.fly) { e.vy -= 20 * dt; e.fly = Math.max(0, e.fly + e.vy * dt); e.g.rotation.z += e.spin * dt; e.g.position.y = e.fly; trail(e.x, e.fly + 2, e.z, 1.6, [1, 0.5, 0.2]);
         if (e.fly <= 0 && !e.crashed) { e.crashed = true; explosion(e.x, 1, e.z, e.k.boom * 1.2); splashCity(e.x, 2, e.z, 12, 200, false) } }
-      else e.g.position.y = -Math.max(0, e.deadT - 2) * 1.5;
+      else e.g.position.y = -Math.max(0, e.deadT - 2) * Math.max(1.5, e.hh / 3.4); /* all the way under before it is removed at 5.5 s, however tall */
       if (e.m.W) { const W = e.m.W; W.hips.position.y = W.hip0.y - Math.min(0.22, e.deadT * 0.3); W.torso.rotation.x = Math.min(0.55, e.deadT * 0.8); W.hips.rotation.z = Math.min(0.2, e.deadT * 0.25) * e.side }
       if (e.deadT < 4 && Math.random() < dt * 8) FX.fire.add({ x: e.x + rnd(-1, 1), y: (e.fly || 0) + e.hh * 0.4, z: e.z + rnd(-1, 1), vy: 3, life: 0.6, s0: 2, s1: 3, c: [1, 0.6, 0.3], a0: 0.9, a1: 0 });
       if (e.deadT > 5.5) { S.remove(e.g); U.list.splice(i, 1) } continue }
@@ -499,6 +501,6 @@ function stepDropship(e, dt) {
   if (e.leave && (Math.abs(e.x) > ARENA + 60 || Math.abs(e.z) > ARENA + 60)) { e.alive = false; e.deadT = 99 }
   for (const s of [-1, 1]) { const c = Math.cos(e.yaw), sn = Math.sin(e.yaw); if (Math.random() < 0.6) FX.glow.add({ x: e.x + c * s * 6, y: e.fly - 1, z: e.z - sn * s * 6, life: 0.06, s0: 3, s1: 2, c: [0.6, 0.8, 1], a0: 0.7, a1: 0 }) }
 }
-export function stepUnits(dt, inp) { stepPlayer(dt, inp); stepEnemies(dt); drawSwarm(U.list); stepMissiles(dt); stepBolts(dt); stepShots(dt); stepStrikes(dt) }
-export function clearUnits() { for (const e of U.list) S.remove(e.g); U.list.length = 0; drawSwarm(U.list); U.shots.length = 0; U.missiles.length = 0; U.strikes.length = 0; U.bolts.length = 0; clearCrates(); U.kills = 0; U.score = 0 }
+export function stepUnits(dt, inp) { stepPlayer(dt, inp); stepEnemies(dt); drawSwarm(U.list); stepCorpses(dt); stepMissiles(dt); stepBolts(dt); stepShots(dt); stepStrikes(dt) }
+export function clearUnits() { for (const e of U.list) S.remove(e.g); U.list.length = 0; drawSwarm(U.list); clearCorpses(); U.shots.length = 0; U.missiles.length = 0; U.strikes.length = 0; U.bolts.length = 0; clearCrates(); U.kills = 0; U.score = 0 }
 export { KIND };

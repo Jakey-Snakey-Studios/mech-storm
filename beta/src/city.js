@@ -1,9 +1,11 @@
 // The city: streets, block pads, destructible buildings grouped into four wards, a skyline beyond the ring road.
 // Buildings take damage, catch fire below 60 %, lose chunks to heavy hits (smash.js), and below 0 break apart,
 // topple away from the last hit and leave rubble.
-import { THREE, S, TOUCH, LITE, PHONE, rnd, clamp, load, opt, tex, fit, BLOCK, ROAD, PITCH, ARENA, shake } from './core.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { THREE, R, S, TOUCH, LITE, PHONE, rnd, clamp, load, opt, tex, fit, glowTex, BLOCK, ROAD, PITCH, ARENA, shake } from './core.js';
 import { FX, collapseFX, burn, explosion, dust } from './fx.js';
 import { snd } from './audio.js';
+import { CHUNK, loadRubble } from './rubble.js';
 import { smashHit, smashCollapse, stepSmash, dropSmash, prewarm, SMASH } from './smash.js';
 
 export const WARDS = [
@@ -64,8 +66,16 @@ function ground() {
 
 // ---------- lights: low warm sun through haze, cold sky fill ----------
 export const SUN = new THREE.DirectionalLight(0xffc48a, 2.6);
+/* a real sunset sky (Poly Haven, CC0) for metal and glass to reflect. Without it the mechs' metal has only the sun to show and goes black. Full tier only */
+async function sky() {
+  if (LITE) return;
+  try { const h = await new RGBELoader().loadAsync('assets/tex/sunset.hdr'); h.mapping = THREE.EquirectangularReflectionMapping;
+    const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromEquirectangular(h).texture; S.environmentIntensity = 0.55; S.environmentRotation.y = 0.9; HEMI.intensity = 0.8; h.dispose(); pm.dispose();
+  } catch (e) { console.warn('no sky, plain fill light kept', e) }
+}
+const HEMI = new THREE.HemisphereLight(0x8fb0d8, 0x2a2420, 1.25);
 function lights() {
-  S.add(new THREE.HemisphereLight(0x8fb0d8, 0x2a2420, 1.25));
+  S.add(HEMI);
   SUN.position.set(-60, 70, 40); SUN.castShadow = true; const sz = LITE ? 90 : 120;
   Object.assign(SUN.shadow.camera, { left: -sz, right: sz, top: sz, bottom: -sz, near: 1, far: 320 }); SUN.shadow.camera.updateProjectionMatrix();
   SUN.shadow.mapSize.set(LITE ? 1024 : 4096, LITE ? 1024 : 4096); SUN.shadow.bias = -0.0008; SUN.shadow.normalBias = 0.6;
@@ -133,14 +143,14 @@ function perimeter() {
     for (let s = -W; s <= W; s += 14) { if (gates.some(g => Math.abs(s - g) < 15)) continue; put(s, 0, 5, 10, 5) }
     for (const g of gates) { put(g - 16, 0, 6, 14, 2.4); put(g + 16, 0, 6, 14, 2.4); // tall gate posts
       for (const o of [-8, 0, 8]) put(g + o + (o ? 0 : 2), -3, 2.6, 2.6, 2.6, 0); for (const o of [-4, 4]) put(g + o, 4, 2.6, 2.6, 2.6, 0); // staggered checkpoint blocks
-      for (const o of [-16, 16]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), new THREE.MeshStandardMaterial({ color: 0x330800, emissive: 0xff3010, emissiveIntensity: 2 }));
+      for (const o of [-16, 16]) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff3818, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); b.scale.setScalar(5);
         const ax = side & 1 ? 0 : 1, sg = side < 2 ? -1 : 1; if (ax) b.position.set(g + o, 14.2, sg * W); else b.position.set(sg * W, 14.2, g + o); S.add(b); BEACONS.push(b) } }
   }
   const im = new THREE.InstancedMesh(geo, mat, pieces.length), o = new THREE.Object3D();
   pieces.forEach(([x, z, ry, sx, sy, sz], i) => { o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix) });
   im.castShadow = !TOUCH; im.receiveShadow = true; S.add(im);
 }
-export async function initCity() { await loadCity(); ground(); lights(); buildCity(); perimeter();
+export async function initCity() { await Promise.all([loadCity(), loadRubble(), sky()]); ground(); lights(); buildCity(); perimeter();
   SMASH.blockers = B; const seen = new Set(); prewarm(B.filter(b => !seen.has(b.kind) && seen.add(b.kind)).map(b => [b.kind, b.src, b.hW])) }
 
 // ---------- queries ----------
@@ -190,24 +200,25 @@ function startCollapse(b, byPlayer) {
   shake(0.5);
   if (CITY.onFall) CITY.onFall(b, byPlayer);
 }
-// rubble: one instanced draw of concrete slabs
-let RUB, rubN = 0; const ro = new THREE.Object3D();
+// rubble: real broken concrete, one instanced draw per chunk shape
+let RUB, rubN = 0; const RCAP = 900; const ro = new THREE.Object3D(), rc = new THREE.Color();
 function rubble(b) {
-  if (!RUB) { RUB = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex('concrete', [1, 1]), color: 0x8a847c, roughness: 1 }), 900);
-    RUB.count = 0; RUB.castShadow = RUB.receiveShadow = true; S.add(RUB) }
-  const n = LITE ? 18 : 30;
-  for (let i = 0; i < n && rubN < 900; i++) { const u = rnd(-0.5, 0.5), v = rnd(-0.5, 0.5), mid = 1 - Math.max(Math.abs(u), Math.abs(v)) * 1.4;
+  if (!RUB) { const geo = CHUNK.geo.length ? CHUNK.geo : [new THREE.BoxGeometry(1, 1, 1)], m = new THREE.MeshStandardMaterial({ map: tex('concrete', [1, 1]), roughness: 1, flatShading: true });
+    RUB = geo.map(g => { const im = new THREE.InstancedMesh(g, m, Math.ceil(RCAP / geo.length)); im.setColorAt(0, rc); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; S.add(im); return im }) }
+  const n = LITE ? 18 : 44; /* big slabs low in the heap, smaller lumps scattered round it */
+  for (let i = 0; i < n && rubN < RCAP; i++) { const im = RUB[rubN % RUB.length], big = i % 3 === 0, u = rnd(-0.5, 0.5), v = rnd(-0.5, 0.5), mid = 1 - Math.max(Math.abs(u), Math.abs(v)) * 1.4;
     ro.position.set(b.cx + u * b.w, rnd(0.2, 1.2) + mid * Math.min(6, b.h * 0.15), b.cz + v * b.d); ro.rotation.set(rnd(-.6, .6), rnd(0, 6), rnd(-.6, .6));
-    ro.scale.set(rnd(2, 6), rnd(0.8, 2.6), rnd(2, 5)); ro.updateMatrix(); RUB.setMatrixAt(rubN++, ro.matrix) }
-  RUB.count = rubN; RUB.instanceMatrix.needsUpdate = true;
+    if (big) ro.scale.set(rnd(2.5, 5), rnd(0.8, 2), rnd(2, 4)); else { const s = rnd(0.9, 2.6); ro.scale.set(s * rnd(0.8, 1.4), s * rnd(0.6, 1), s) }
+    ro.updateMatrix(); const g = rnd(0.2, 0.4), w = rnd(0, 0.04); im.setMatrixAt(im.count, ro.matrix); im.setColorAt(im.count++, rc.setRGB(g + w, g, g - w)); rubN++ }
+  for (const im of RUB) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true }
   FX.scorch.add(b.cx, b.cz, Math.max(b.w, b.d) * 1.2);
   b.smoke = 18;
 }
-export function clearRubble() { if (RUB) { RUB.count = 0; rubN = 0 } FX.scorch.clear() }
+export function clearRubble() { if (RUB) { for (const im of RUB) im.count = 0; rubN = 0 } FX.scorch.clear() }
 let fireBudget = 0;
 let bT = 0;
 export function stepCity(dt) {
-  bT += dt; const on = Math.sin(bT * 4.5) > 0.2; for (const b of BEACONS) b.material.emissiveIntensity = on ? 3 : 0.15;
+  bT += dt; const on = Math.sin(bT * 4.5) > 0.2; for (const b of BEACONS) b.material.opacity = on ? 1 : 0.12;
   fireBudget += dt * (LITE ? 40 : 70);
   for (const b of B) {
     if (b.hitT > 0) b.hitT -= dt;
